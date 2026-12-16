@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="무엇을 공부했고, 무엇을 할 건지, 순공부 시간을 하루 단위로 기록하는 공부일지">
+  <title>공부일지</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📘</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+  <script>
+    // 화면이 깜빡이지 않도록 저장된 테마를 먼저 적용
+    try {
+      const s = JSON.parse(localStorage.getItem('study-log:v1') || '{}').settings;
+      if (s && (s.theme === 'light' || s.theme === 'dark')) document.documentElement.dataset.theme = s.theme;
+    } catch (e) { /* 무시 */ }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <h1 class="brand"><span aria-hidden="true">📘</span> 공부일지</h1>
+      <nav class="tabs" role="tablist" aria-label="화면 전환">
+        <button type="button" role="tab" id="tab-today" data-view="today" aria-controls="view-today" aria-selected="true">오늘</button>
+        <button type="button" role="tab" id="tab-history" data-view="history" aria-controls="view-history" aria-selected="false" tabindex="-1">기록</button>
+        <button type="button" role="tab" id="tab-stats" data-view="stats" aria-controls="view-stats" aria-selected="false" tabindex="-1">통계</button>
+        <button type="button" role="tab" id="tab-settings" data-view="settings" aria-controls="view-settings" aria-selected="false" tabindex="-1">설정</button>
+      </nav>
+      <button type="button" id="theme-toggle" class="icon-btn" aria-label="라이트/다크 모드 전환" title="라이트/다크 모드 전환">
+        <span aria-hidden="true">◐</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ───────── 오늘 ───────── -->
+    <section id="view-today" class="view today-layout" role="tabpanel" aria-labelledby="tab-today">
+      <div class="journal">
+        <div class="date-nav">
+          <button type="button" id="prev-day" class="icon-btn" aria-label="이전 날">◀</button>
+          <h2 id="date-label" class="date-label">-</h2>
+          <button type="button" id="next-day" class="icon-btn" aria-label="다음 날">▶</button>
+          <button type="button" id="go-today" class="btn small">오늘</button>
+          <span id="save-status" class="save-status" aria-live="polite"></span>
+        </div>
+
+        <div id="carry-over" class="card carry" hidden></div>
+
+        <section class="card" aria-labelledby="h-topic">
+          <h3 id="h-topic" class="sec-title"><label for="topic">오늘의 주제</label></h3>
+          <input id="topic" type="text" class="input topic-input" autocomplete="off"
+                 placeholder="예: MII 융합전공 이수 계획 수립 & 진로 방향 결정">
+        </section>
+
+        <section class="card" aria-labelledby="h-done">
+          <h3 id="h-done" class="sec-title">1. 오늘 한 일 <span class="muted small">무엇을 공부했나요?</span></h3>
+          <ul id="done-list" class="item-list"></ul>
+          <form id="done-form" class="add-row">
+            <input id="done-text" class="input grow" autocomplete="off" placeholder="공부한 내용" aria-label="공부한 내용" required>
+            <input id="done-tag" class="input tag-input" autocomplete="off" list="tag-options" placeholder="과목 태그" aria-label="과목 태그 (선택)">
+            <button type="submit" class="btn">추가</button>
+          </form>
+        </section>
+
+        <section class="card" aria-labelledby="h-time">
+          <h3 id="h-time" class="sec-title">2. 순공부 시간</h3>
+          <p class="day-total"><strong id="day-total">0분</strong> <span id="day-poms" class="muted"></span></p>
+          <ul id="session-list" class="session-list"></ul>
+          <details class="manual">
+            <summary>타이머 없이 공부한 시간 추가</summary>
+            <form id="manual-form" class="add-row">
+              <input id="manual-min" class="input num-input" type="number" min="1" max="1440" inputmode="numeric" placeholder="분" aria-label="추가할 시간(분)" required>
+              <input id="manual-label" class="input grow" autocomplete="off" list="label-options" placeholder="공부한 내용 (선택)" aria-label="공부한 내용 (선택)">
+              <input id="manual-tag" class="input tag-input" autocomplete="off" list="tag-options" placeholder="과목 태그" aria-label="과목 태그 (선택)">
+              <button type="submit" class="btn">추가</button>
+            </form>
+          </details>
+        </section>
+
+        <section class="card" aria-labelledby="h-learned">
+          <div class="sec-head">
+            <h3 id="h-learned" class="sec-title"><label for="learned">3. 배운 점</label></h3>
+            <div class="segmented" role="group" aria-label="배운 점 보기 방식">
+              <button type="button" id="learned-edit" aria-pressed="true">편집</button>
+              <button type="button" id="learned-preview" aria-pressed="false">미리보기</button>
+            </div>
+          </div>
+          <textarea id="learned" class="input md-input" rows="10"
+                    placeholder="마크다운으로 작성하세요. 예) ### 소제목, - 목록, **굵게**, | 표 |"></textarea>
+          <div id="learned-view" class="md" hidden></div>
+        </section>
+
+        <section class="card" aria-labelledby="h-plans">
+          <h3 id="h-plans" class="sec-title">4. 앞으로의 계획 <span id="plan-rate" class="muted small"></span></h3>
+          <ul id="plan-list" class="item-list"></ul>
+          <form id="plan-form" class="add-row">
+            <input id="plan-text" class="input grow" autocomplete="off" placeholder="할 일" aria-label="할 일" required>
+            <input id="plan-due" class="input tag-input" autocomplete="off" placeholder="목표 시기" aria-label="목표 시기 (선택)">
+            <button type="submit" class="btn">추가</button>
+          </form>
+        </section>
+
+        <section class="card" aria-labelledby="h-reflection">
+          <h3 id="h-reflection" class="sec-title"><label for="reflection">5. 느낀 점</label></h3>
+          <textarea id="reflection" class="input" rows="5" placeholder="오늘 공부하며 느낀 점"></textarea>
+        </section>
+
+        <div class="journal-foot">
+          <button type="button" id="export-md" class="btn ghost">이 일지 .md로 내보내기</button>
+        </div>
+      </div>
+
+      <aside id="timer" class="timer-panel card" aria-labelledby="h-timer">
+        <h2 id="h-timer" class="timer-title"><span aria-hidden="true">🍅</span> 뽀모도로 타이머</h2>
+        <div class="phase-pills" aria-hidden="true">
+          <span data-phase="focus">집중</span><span data-phase="short">짧은 휴식</span><span data-phase="long">긴 휴식</span>
+        </div>
+        <div class="ring-wrap">
+          <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="ring-bg" cx="60" cy="60" r="54"></circle>
+            <circle id="ring-fg" class="ring-fg" cx="60" cy="60" r="54"></circle>
+          </svg>
+          <div class="ring-center">
+            <div id="timer-clock" class="clock" role="timer" aria-label="남은 시간">25:00</div>
+            <div id="timer-phase" class="muted small">집중</div>
+          </div>
+        </div>
+        <p id="timer-status" class="timer-status" aria-live="polite">공부할 내용을 정하고 시작을 누르세요</p>
+        <div class="timer-btns">
+          <button type="button" id="t-start" class="btn primary">시작</button>
+          <button type="button" id="t-skip" class="btn">건너뛰기</button>
+          <button type="button" id="t-reset" class="btn">초기화</button>
+        </div>
+        <div class="timer-fields">
+          <label for="t-label">공부할 내용</label>
+          <input id="t-label" class="input" autocomplete="off" list="label-options" placeholder="오늘 한 일·계획에서 고르거나 입력">
+          <label for="t-tag">과목 태그</label>
+          <input id="t-tag" class="input" autocomplete="off" list="tag-options" placeholder="선택">
+        </div>
+        <div class="timer-today">
+          <div class="timer-today-row">오늘 순공부 <strong id="t-today">0h 00m</strong></div>
+          <div class="goal-bar" role="progressbar" aria-label="하루 목표 달성률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="t-goal-bar">
+            <div id="t-goal-fill" class="goal-fill"></div>
+          </div>
+          <div id="t-goal-text" class="muted small"></div>
+          <div id="t-tomatoes" class="tomatoes"></div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- ───────── 기록 ───────── -->
+    <section id="view-history" class="view" role="tabpanel" aria-labelledby="tab-history" hidden>
+      <div class="history-layout">
+        <section class="card" aria-labelledby="h-cal">
+          <div class="cal-head">
+            <button type="button" id="cal-prev" class="icon-btn" aria-label="이전 달">◀</button>
+            <h2 id="h-cal" class="cal-title">-</h2>
+            <button type="button" id="cal-next" class="icon-btn" aria-label="다음 달">▶</button>
+          </div>
+          <div id="calendar" class="calendar"></div>
+          <div class="heat-legend" aria-hidden="true">
+            적음 <i class="lv0"></i><i class="lv1"></i><i class="lv2"></i><i class="lv3"></i><i class="lv4"></i> 많음
+          </div>
+        </section>
+        <section class="card" aria-labelledby="h-list">
+          <div class="sec-head">
+            <h2 id="h-list" class="sec-title">일지 목록 <span id="history-count" class="muted small"></span></h2>
+          </div>
+          <input id="history-search" class="input" type="search" autocomplete="off"
+                 placeholder="주제·내용·과목 태그로 검색" aria-label="일지 검색">
+          <ul id="history-list" class="history-list"></ul>
+        </section>
+      </div>
+    </section>
+
+    <!-- ───────── 통계 ───────── -->
+    <section id="view-stats" class="view" role="tabpanel" aria-labelledby="tab-stats" hidden>
+      <div class="stat-cards" id="stat-cards"></div>
+      <div class="stats-layout">
+        <section class="card" aria-labelledby="h-goal">
+          <h2 id="h-goal" class="sec-title">오늘 목표 달성률</h2>
+          <div id="goal-detail"></div>
+        </section>
+        <section class="card" aria-labelledby="h-week">
+          <h2 id="h-week" class="sec-title">최근 7일 순공부 시간</h2>
+          <div id="week-chart" class="week-chart"></div>
+        </section>
+        <section class="card" aria-labelledby="h-tags">
+          <h2 id="h-tags" class="sec-title">과목 태그별 누적 시간</h2>
+          <ul id="tag-bars" class="tag-bars"></ul>
+        </section>
+      </div>
+    </section>
+
+    <!-- ───────── 설정 ───────── -->
+    <section id="view-settings" class="view" role="tabpanel" aria-labelledby="tab-settings" hidden>
+      <div class="settings-layout">
+        <section class="card" aria-labelledby="h-set-timer">
+          <h2 id="h-set-timer" class="sec-title">타이머와 목표</h2>
+          <form id="settings-form" class="settings-form">
+            <label>집중 <span class="unit"><input class="input num-input" name="focusMin" type="number" min="1" max="180"> 분</span></label>
+            <label>짧은 휴식 <span class="unit"><input class="input num-input" name="shortBreakMin" type="number" min="1" max="60"> 분</span></label>
+            <label>긴 휴식 <span class="unit"><input class="input num-input" name="longBreakMin" type="number" min="1" max="120"> 분</span></label>
+            <label>긴 휴식 간격 <span class="unit">집중 <input class="input num-input" name="longBreakEvery" type="number" min="1" max="12"> 회마다</span></label>
+            <label>하루 목표 <span class="unit"><input class="input num-input" name="dailyGoalMin" type="number" min="10" max="1440" step="10"> 분</span></label>
+            <label>테마
+              <select class="input" name="theme">
+                <option value="system">시스템 설정 따르기</option>
+                <option value="light">라이트</option>
+                <option value="dark">다크</option>
+              </select>
+            </label>
+            <label class="check"><input name="sound" type="checkbox"> 구간이 끝나면 알림음</label>
+          </form>
+          <p class="muted small">바꾸면 바로 저장돼요. 진행 중인 구간에는 다음 구간부터 적용돼요.</p>
+        </section>
+
+        <section class="card" aria-labelledby="h-set-data">
+          <h2 id="h-set-data" class="sec-title">백업 (내보내기 / 가져오기)</h2>
+          <p class="notice">⚠ 학교 공용 PC에서는 브라우저 데이터가 지워질 수 있어요. 공부가 끝나면 <strong>JSON 백업</strong>을 내려받아 두세요.</p>
+          <div class="btn-row">
+            <button type="button" id="export-json" class="btn primary">JSON 전체 백업 내려받기</button>
+          </div>
+          <fieldset class="import-box">
+            <legend>백업 가져오기</legend>
+            <input id="import-file" type="file" accept=".json,application/json" aria-label="백업 JSON 파일 선택">
+            <div class="radio-row" role="radiogroup" aria-label="가져오기 방식">
+              <label class="check"><input type="radio" name="import-mode" value="merge" checked> 병합 (같은 날짜는 더 최근에 고친 쪽)</label>
+              <label class="check"><input type="radio" name="import-mode" value="overwrite"> 덮어쓰기 (지금 데이터를 모두 교체)</label>
+            </div>
+            <button type="button" id="import-btn" class="btn">가져오기</button>
+          </fieldset>
+          <div class="danger-zone">
+            <button type="button" id="clear-all" class="btn danger">이 브라우저의 모든 일지 삭제</button>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <datalist id="tag-options"></datalist>
+  <datalist id="label-options"></datalist>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="data/seed.js"></script>
+  <script src="js/util.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/journal.js"></script>
+  <script src="js/timer.js"></script>
+  <script src="js/history.js"></script>
+  <script src="js/stats.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
