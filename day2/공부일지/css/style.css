@@ -304,6 +304,7 @@ textarea.input { resize: vertical; line-height: 1.6; }
 .history-item .h-topic { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history-item .h-meta { display: flex; gap: 10px; font-size: 0.85rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .history-item .h-meta strong { color: var(--accent-strong); }
+.history-item .h-snip { grid-column: 1 / -1; font-size: 0.85rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 mark { background: var(--warn-bg); color: inherit; border-radius: 3px; padding: 0 2px; }
 
 /* ── 통계 ── */
