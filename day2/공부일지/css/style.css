@@ -373,13 +373,23 @@ mark { background: var(--warn-bg); color: inherit; border-radius: 3px; padding: 
   .card { padding: 14px; }
   .date-label { font-size: 1.15rem; }
   .save-status { width: 100%; margin-left: 0; }
+  .add-row .grow { flex: 1 1 100%; }
   .tag-input { flex: 1 1 100px; }
-  .item-list li { flex-wrap: wrap; }
-  .item-list .item-text { flex-basis: calc(100% - 80px); }
-  .item-list .item-meta { flex: 1 1 auto; margin-left: 26px; }
+  /* 항목: 1줄 = [체크] 내용 [이월] [삭제], 2줄 = 태그·시기 */
+  .item-list li { flex-wrap: wrap; row-gap: 0; }
+  .item-list .item-text { flex: 1 1 0; width: 0; }
+  .item-list .del { order: 3; }
+  .item-list .item-meta { order: 5; flex: 1 1 100%; padding-top: 2px; padding-bottom: 2px; }
+  .item-list li:has(input[type='checkbox']) .item-meta { margin-left: 26px; }
+  /* 공부 기록: 1줄 = 시각 내용, 2줄 = 태그·구분·분·삭제 */
+  .session-list li { flex-wrap: wrap; row-gap: 2px; }
+  .session-list .s-label { flex: 1 1 calc(100% - 3.2em - 10px); }
+  .session-list .s-label + .badge { margin-left: calc(3.2em + 10px); }
+  .session-list .s-min { margin-left: auto; }
   .history-item { grid-template-columns: minmax(0, 1fr); }
   .tag-bars li { grid-template-columns: 5.5em minmax(0, 1fr) 4.8em; }
   .stat-card .value { font-size: 1.3rem; }
+  .week-chart text { font-size: 18px; } /* SVG가 줄어드는 만큼 글자를 키움 */
   .timer-panel { gap: 10px; }
 }
 
