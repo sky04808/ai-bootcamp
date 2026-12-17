@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>간단한 계산기</title>
+<meta name="claude:search" content="사칙연산, 퍼센트, 부호 바꾸기, 지우기를 지원하는 간단한 계산기입니다. 버튼이나 키보드로 수식을 입력하면 곱셈과 나눗셈을 먼저 계산하고, 계산 기록을 옆에 남겨 다시 불러올 수 있습니다. 빨간 바탕 위에 LCD 화면이 달린 흰색 탁상 계산기처럼 생겼습니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#e8412c,#3a140e);--gink:#fff6f0;
+--body:light-dark(#f4f2ed,#2b2725);--edge:light-dark(#c9c3b6,#141110);
+--key:light-dark(#ffffff,#3d3835);--kink:light-dark(#1b1410,#f6ece6);
+--fn:light-dark(#dedad0,#524b47);
+--op:light-dark(#1b1410,#e8412c);--oink:#fff6f0;
+--eq:#ffd400;--lcd:#c4cfae;--lcdink:#1d2614}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--gink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+main{min-height:100%;display:grid;grid-template-columns:auto minmax(0,320px);gap:clamp(28px,6vw,72px);align-items:center;justify-content:center;padding:32px max(16px,5vw)}
+@media(max-width:720px){main{grid-template-columns:minmax(0,1fr);justify-items:center;align-content:start}aside{width:min(360px,100%)}}
+
+.calc{position:relative;width:min(360px,100%);background:var(--body);border-radius:30px 30px 40px 40px;padding:20px 20px 24px;
+box-shadow:inset 0 2px 0 rgba(255,255,255,.55),inset 0 -8px 0 rgba(0,0,0,.07),0 3px 0 var(--edge)}
+.calc::before{content:"";position:absolute;inset:22px -20px -24px 24px;background:rgba(40,0,0,.28);border-radius:inherit;z-index:-1;transform:skewX(-5deg)}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;color:light-dark(#6b645b,#a69d96);font:700 13px "Space Grotesk",sans-serif}
+.solar{display:flex;gap:2px;padding:3px;background:#3a2f26;border-radius:5px}
+.solar i{width:18px;height:14px;background:linear-gradient(160deg,#6b4a35,#2a1c14);border-radius:2px}
+.lcd{border:9px solid #262321;border-radius:14px;background:linear-gradient(#cfd9b9,var(--lcd));color:var(--lcdink);padding:10px 14px 8px;text-align:right;box-shadow:inset 0 4px 8px rgba(0,0,0,.28);margin-bottom:20px}
+#expr{min-height:24px;font:500 15px "Space Grotesk",sans-serif;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;unicode-bidi:plaintext}
+#val{font:700 clamp(34px,11vw,46px)/1.15 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+#val.long{font-size:clamp(24px,7.5vw,30px);line-height:1.75}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.keys button{height:clamp(54px,15vw,62px);border:0;border-radius:15px;background:var(--key);color:var(--kink);font:500 23px "Space Grotesk",sans-serif;
+box-shadow:inset 0 -4px 0 rgba(0,0,0,.13),0 2px 0 var(--edge);transition:transform .05s}
+.keys button:active,.keys button.hit{transform:translateY(2px);box-shadow:inset 0 -2px 0 rgba(0,0,0,.13),0 0 0 var(--edge)}
+.keys .fn{background:var(--fn);font-size:19px}
+.keys .op{background:var(--op);color:var(--oink);font-size:26px}
+.keys .op[aria-pressed=true]{background:var(--eq);color:#1b1410}
+.keys .eq{background:var(--eq);color:#1b1410;font-size:28px}
+button:focus-visible{outline:3px solid var(--eq);outline-offset:2px}
+.keys .eq:focus-visible,.keys .op[aria-pressed=true]:focus-visible{outline-color:var(--kink)}
+@media(prefers-reduced-motion:reduce){.keys button{transition:none}}
+
+h1{font:700 clamp(32px,5vw,46px)/1.05 "Space Grotesk","IBM Plex Sans KR",sans-serif;margin:0 0 10px}
+aside p{margin:0 0 22px;opacity:.9}
+kbd{font:600 13px "Space Grotesk",sans-serif;background:rgba(0,0,0,.18);border-radius:5px;padding:1px 6px}
+.hh{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid rgba(255,246,240,.45);padding-bottom:6px;margin-bottom:6px}
+.hh h2{font:600 17px "IBM Plex Sans KR",sans-serif;margin:0}
+.ghost{background:none;border:0;color:var(--gink);text-decoration:underline;min-height:44px;padding:0 4px;font-size:15px}
+#hist{list-style:none;margin:0;padding:0;max-height:300px;overflow-y:auto}
+#hist button{width:100%;display:flex;justify-content:space-between;gap:12px;align-items:baseline;background:none;border:0;border-bottom:1px solid rgba(255,246,240,.2);color:var(--gink);padding:10px 2px;min-height:44px;text-align:left}
+#hist button:hover{background:rgba(0,0,0,.1)}
+#hist span{opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hist b{font:700 18px "Space Grotesk",sans-serif;white-space:nowrap}
+.note{font-size:13px;opacity:.8;margin-top:8px}
+.empty{opacity:.8;padding:10px 2px}
+</style>
+</head>
+<body>
+<main>
+  <section class="calc" aria-label="계산기">
+    <div class="top"><span>KS-12</span><span class="solar" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
+    <div class="lcd" aria-live="polite">
+      <div id="expr"></div>
+      <div id="val">0</div>
+    </div>
+    <div class="keys" id="keys">
+      <button class="fn" data-k="AC" id="k-ac">AC</button>
+      <button class="fn" data-k="Backspace" id="k-bs" aria-label="한 글자 지우기">⌫</button>
+      <button class="fn" data-k="%" id="k-pct">%</button>
+      <button class="op" data-k="/" id="k-div" aria-label="나누기">÷</button>
+      <button data-k="7" id="k-7">7</button><button data-k="8" id="k-8">8</button><button data-k="9" id="k-9">9</button>
+      <button class="op" data-k="*" id="k-mul" aria-label="곱하기">×</button>
+      <button data-k="4" id="k-4">4</button><button data-k="5" id="k-5">5</button><button data-k="6" id="k-6">6</button>
+      <button class="op" data-k="-" id="k-sub" aria-label="빼기">−</button>
+      <button data-k="1" id="k-1">1</button><button data-k="2" id="k-2">2</button><button data-k="3" id="k-3">3</button>
+      <button class="op" data-k="+" id="k-add" aria-label="더하기">+</button>
+      <button class="fn" data-k="neg" id="k-neg" aria-label="부호 바꾸기">±</button>
+      <button data-k="0" id="k-0">0</button>
+      <button data-k="." id="k-dot" aria-label="소수점">.</button>
+      <button class="eq" data-k="=" id="k-eq" aria-label="계산">=</button>
+    </div>
+  </section>
+
+  <aside>
+    <h1>계산기</h1>
+    <p>곱셈·나눗셈을 먼저 계산합니다. 키보드로도 쓸 수 있어요: 숫자, <kbd>+ − * /</kbd>, <kbd>Enter</kbd>, <kbd>Backspace</kbd>, <kbd>Esc</kbd></p>
+    <div class="hh">
+      <h2>계산 기록</h2>
+      <span><button class="ghost" id="copy">결과 복사</button><button class="ghost" id="clear">기록 지우기</button></span>
+    </div>
+    <ul id="hist"></ul>
+    <div class="note" id="note">예시 기록입니다. 직접 계산하면 바뀝니다. 기록을 누르면 그 결과를 다시 불러옵니다.</div>
+  </aside>
+</main>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const SYM = {'+':'+','-':'−','*':'×','/':'÷'};
+const ERR = '오류';
+const KEY = 'calc-hist-v1';
+
+// 시작 상태: 계산 중인 화면
+let toks = [1280, '*'], cur = '12', fresh = false, pend = true;
+let hist = null, sample = false;
+try { hist = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+if (!Array.isArray(hist) || !hist.length) {
+  sample = true;
+  hist = [{e:'45,000 × 3 + 2,500', r:'137500'}, {e:'1,200 ÷ 8', r:'150'}, {e:'0.1 + 0.2', r:'0.3'}];
+}
+
+const fmt = n => {
+  if (!isFinite(n)) return ERR;
+  const r = parseFloat(n.toPrecision(12));
+  let s = String(r);
+  if (s.length > 15) s = r.toExponential(8).replace(/\.?0+e/, 'e');
+  return s;
+};
+const show = s => {
+  if (s === ERR || s.includes('e')) return s;
+  const [i, d] = s.split('.');
+  const neg = i.startsWith('-');
+  const g = (neg ? i.slice(1) : i).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return (neg ? '-' : '') + g + (d !== undefined ? '.' + d : '');
+};
+const exprText = t => t.map(x => typeof x === 'number' ? show(fmt(x)) : SYM[x]).join(' ');
+
+function evalT(t) {
+  const a = [t[0]];
+  for (let i = 1; i < t.length; i += 2) {
+    const op = t[i], n = t[i + 1];
+    if (op === '*') a[a.length - 1] *= n;
+    else if (op === '/') a[a.length - 1] /= n;
+    else a.push(op, n);
+  }
+  let r = a[0];
+  for (let i = 1; i < a.length; i += 2) r = a[i] === '+' ? r + a[i + 1] : r - a[i + 1];
+  return r;
+}
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(hist)); } catch (e) {}
+}
+
+function render() {
+  $('#expr').textContent = exprText(toks) || ' ';
+  const v = show(cur);
+  $('#val').textContent = v;
+  $('#val').classList.toggle('long', v.length > 11);
+  const active = !pend && toks.length ? toks[toks.length - 1] : null;
+  document.querySelectorAll('.op').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === active));
+  $('#hist').innerHTML = hist.length
+    ? hist.map((h, i) => `<li><button data-i="${i}" id="h-${i}"><span></span><b></b></button></li>`).join('')
+    : '<li class="empty">아직 기록이 없습니다.</li>';
+  hist.forEach((h, i) => {
+    const b = $('#h-' + i);
+    b.querySelector('span').textContent = h.e + ' =';
+    b.querySelector('b').textContent = show(h.r);
+  });
+  $('#note').hidden = !sample;
+}
+
+function press(k) {
+  const err = cur === ERR;
+  if (/^\d$/.test(k)) {
+    if (fresh || err) { cur = k; fresh = false; }
+    else if (cur === '0') cur = k;
+    else if (cur === '-0') cur = '-' + k;
+    else if (cur.replace(/[-.]/g, '').length < 15) cur += k;
+    pend = true;
+  } else if (k === '.') {
+    if (fresh || err) { cur = '0.'; fresh = false; }
+    else if (!cur.includes('.')) cur += '.';
+    pend = true;
+  } else if (k in SYM) {
+    if (err) return;
+    if (!pend && toks.length) toks[toks.length - 1] = k;
+    else toks.push(+cur, k);
+    fresh = true; pend = false;
+  } else if (k === '=') {
+    if (err || !toks.length) return;
+    toks.push(+cur);
+    const r = fmt(evalT(toks));
+    if (sample) { hist = []; sample = false; }
+    hist.unshift({e: exprText(toks), r});
+    hist = hist.slice(0, 50);
+    save();
+    $('#expr').textContent = '';
+    toks = []; cur = r; fresh = true; pend = true;
+  } else if (k === '%') {
+    if (err) return;
+    const last = toks[toks.length - 1];
+    const v = toks.length && (last === '+' || last === '-')
+      ? evalT(toks.slice(0, -1)) * +cur / 100
+      : +cur / 100;
+    cur = fmt(v); fresh = true; pend = true;
+  } else if (k === 'neg') {
+    if (err) return;
+    cur = cur.startsWith('-') ? cur.slice(1) : '-' + cur;
+    pend = true;
+  } else if (k === 'Backspace') {
+    if (err || fresh) { if (err) cur = '0'; }
+    else {
+      cur = cur.slice(0, -1);
+      if (cur === '' || cur === '-') { cur = '0'; }
+    }
+  } else if (k === 'AC') {
+    toks = []; cur = '0'; fresh = true; pend = true;
+  }
+  render();
+}
+
+$('#keys').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (b) press(b.dataset.k);
+});
+
+const keyMap = {Enter:'=', '=':'=', Escape:'AC', Delete:'AC', x:'*', X:'*', ',':'.'};
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = keyMap[e.key] || e.key;
+  if (!/^[\d.%=+\-*/]$|^(AC|Backspace)$/.test(k)) return;
+  if (e.key === 'Enter' && document.activeElement && document.activeElement.tagName === 'BUTTON' && !document.activeElement.closest('#keys')) return;
+  e.preventDefault();
+  if (document.activeElement && document.activeElement.closest('#keys')) document.activeElement.blur();
+  press(k);
+  const b = document.querySelector(`#keys [data-k="${CSS.escape(k)}"]`);
+  if (b) { b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 90); }
+});
+
+$('#hist').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  cur = hist[+b.dataset.i].r; fresh = true; pend = true;
+  render();
+});
+
+$('#clear').addEventListener('click', () => {
+  hist = []; sample = false; save(); render();
+});
+
+$('#copy').addEventListener('click', async () => {
+  const b = $('#copy');
+  try { await navigator.clipboard.writeText(cur); b.textContent = '복사됨'; }
+  catch (e) { b.textContent = '복사 안 됨'; }
+  setTimeout(() => b.textContent = '결과 복사', 1400);
+});
+
+render();
+}
+</script>
+</body>
+</html>
