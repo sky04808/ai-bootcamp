@@ -5,14 +5,19 @@
 
 - 같은 이름의 파일이 있으면 덮어쓰지 않고 _1, _2 ... 를 붙입니다.
 - 설치 파일(.exe, .msi 등)은 옮기지 않고 그대로 둡니다.
+- --rename 을 주면 "YYYY-MM-DD_원래이름" 으로 바꿔서 옮깁니다 (날짜는 파일 수정 날짜).
+  이미 날짜로 시작하는 이름(2026-12-01_, 20261201_ 등)에는 날짜를 또 붙이지 않습니다.
 - --apply 로 실제 이동한 내역은 이 스크립트 옆의 log.txt 에 덧붙여 기록합니다.
 
     python organize.py                      # 미리보기 (./sample_downloads)
     python organize.py D:/some/folder       # 다른 폴더 미리보기
     python organize.py --apply              # 실제로 이동
+    python organize.py --rename             # 이름도 바꾸는 미리보기
+    python organize.py --rename --apply     # 이름 바꾸며 실제로 이동
 """
 
 import argparse
+import re
 import sys
 from datetime import datetime
 import unicodedata
@@ -31,6 +36,8 @@ RULES = {
 }
 OTHER = "기타"          # 어느 규칙에도 맞지 않는 파일
 EXCLUDE_EXTS = {".exe", ".msi", ".dmg", ".pkg", ".appx", ".msix"}  # 설치 파일: 옮기지 않음
+# 이름 앞에 이미 날짜가 있는지: 2026-12-01, 2026_12_01, 2026.12.01, 20261201
+DATE_PREFIX = re.compile(r"^(19|20)\d{2}([-_.]?)(0[1-9]|1[0-2])\2(0[1-9]|[12]\d|3[01])(?!\d)")
 LOG_FILE = Path(__file__).resolve().parent / "log.txt"
 SKIP_PREFIXES = (".", "~$")  # 숨김 파일, Office 임시 파일은 건드리지 않음
 # ────────────────────────────────────────────────────────────────
@@ -58,7 +65,15 @@ def unique_target(target: Path, taken: set) -> Path:
     return candidate
 
 
-def plan(root: Path):
+def new_name(path: Path) -> str:
+    """수정 날짜를 앞에 붙인 이름. 이미 날짜로 시작하면 그대로 둔다."""
+    if DATE_PREFIX.match(path.name):
+        return path.name
+    modified = datetime.fromtimestamp(path.stat().st_mtime)
+    return f"{modified:%Y-%m-%d}_{path.name}"
+
+
+def plan(root: Path, rename: bool = False):
     moves, excluded, taken = [], [], set()
     for f in sorted(root.iterdir(), key=lambda p: p.name.lower()):
         if not f.is_file() or f.name.startswith(SKIP_PREFIXES) or f == LOG_FILE:
@@ -66,7 +81,8 @@ def plan(root: Path):
         if f.suffix.lower() in EXCLUDE_EXTS:
             excluded.append(f)
             continue
-        dest = unique_target(root / category_for(f) / f.name, taken)
+        name = new_name(f) if rename else f.name
+        dest = unique_target(root / category_for(f) / name, taken)
         taken.add(dest)
         moves.append((f, dest))
     return moves, excluded
@@ -99,13 +115,15 @@ def main():
     parser = argparse.ArgumentParser(description="다운로드 폴더 정리")
     parser.add_argument("folder", nargs="?", default="sample_downloads")
     parser.add_argument("--apply", action="store_true", help="실제로 파일을 이동")
+    parser.add_argument("--rename", action="store_true",
+                        help='옮기면서 이름을 "YYYY-MM-DD_원래이름"으로 변경 (수정 날짜 기준)')
     args = parser.parse_args()
 
     root = Path(args.folder).resolve()
     if not root.is_dir():
         sys.exit(f"폴더를 찾을 수 없습니다: {root}")
 
-    moves, excluded = plan(root)
+    moves, excluded = plan(root, rename=args.rename)
     if not moves and not excluded:
         print("정리할 파일이 없습니다.")
         return
@@ -144,7 +162,8 @@ def main():
         write_log(root, results, excluded)
         print(f"기록: {LOG_FILE}")
     else:
-        print("실제로 옮기려면:  python organize.py --apply")
+        flag = " --rename" if args.rename else ""
+        print(f"실제로 옮기려면:  python organize.py{flag} --apply")
 
 
 if __name__ == "__main__":
