@@ -478,6 +478,10 @@ def write_xlsx(path: Path, sheets):
 
 # ── 실행 ───────────────────────────────────────────────────────────
 def main():
+    import argparse
+    parser = argparse.ArgumentParser(description="신청서 취합")
+    parser.add_argument("--dry-run", action="store_true", help="파일을 만들지 않고 결과 숫자만 보여주기")
+    dry_run = parser.parse_args().dry_run
     if not SRC_DIR.is_dir():
         sys.exit(f"폴더를 찾을 수 없습니다: {SRC_DIR}")
 
@@ -528,6 +532,8 @@ def main():
                 "title": title, "horizontal": horizontal}
 
     try:
+        if dry_run:
+            raise StopIteration
         write_xlsx(OUT_FILE, [
             {"name": "명단", "rows": roster},
             {"name": "집계", "rows": summary, "bold_rows": (height + 2,)},
@@ -538,11 +544,16 @@ def main():
             {"name": "제외목록", "rows": excluded},
             {"name": "확인필요", "rows": check},
         ])
+    except StopIteration:
+        pass
     except PermissionError:
         sys.exit(f"저장할 수 없습니다. {OUT_FILE.name} 이 엑셀에서 열려 있으면 닫고 다시 실행하세요.")
 
     files = len([p for p in SRC_DIR.glob("*.xlsx") if not p.name.startswith("~$")])
-    print(f"저장: {OUT_FILE}  (원본 {files}개 파일은 읽기만 함)\n")
+    if dry_run:
+        print(f"[미리보기] {OUT_FILE.name} 을 만들지 않았습니다. 실행하면 아래 내용으로 저장합니다.\n")
+    else:
+        print(f"저장: {OUT_FILE}  (원본 {files}개 파일은 읽기만 함)\n")
     print(f"  원본 총 행 수   : {len(records) + len(blanks)}행 (신청 {len(records)}행 + 빈 행 {len(blanks)}행)")
     print(f"  중복 제외 수    : {len(removed)}행")
     print(f"  최종 인원       : {len(kept)}명")
