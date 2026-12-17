@@ -59,6 +59,13 @@ MENU = {
     "9": feature("다운로드 폴더 정리", ROOT / "organize.py",
                  "sample_downloads 파일을 확장자별 폴더로 옮깁니다. 설치 파일은 제외 (필요: day3/sample_downloads)",
                  [ROOT / "sample_downloads"], preview=[], run=["--apply"]),
+    "10": feature("출석부 대조", DAY3 / "과제6_출석대조" / "attendance.py",
+                  "신청명단과 현장 출석부를 연락처(숫자만)로 대조해 출석대조결과.xlsx 를 만듭니다 (필요: 과제6_출석대조/신청명단.xlsx, 출석부_현장.xlsx)",
+                  [DAY3 / "과제6_출석대조" / "신청명단.xlsx", DAY3 / "과제6_출석대조" / "출석부_현장.xlsx"],
+                  preview=["--dry-run"]),
+    "11": feature("학과별 명단 나누기", ROOT / "split_by_dept.py",
+                  "참가자명단.xlsx 를 학과마다 명단_학과.xlsx 로 나눕니다 (필요: 공통/참가자명단.xlsx, 결과: day3/output/학과별)",
+                  [DAY3 / "공통" / "참가자명단.xlsx"], preview=[], run=["--run"]),
 }
 
 
@@ -117,13 +124,16 @@ def main():
             choice = input("번호를 고르세요 > ").strip()
         except EOFError:
             break
+        if choice == "":
+            print("번호를 입력하세요. (0 은 종료)")
+            continue
         if choice == "0":
             print("종료합니다.")
             break
         if choice in MENU:
             do(choice)
         else:
-            print("없는 번호입니다.")
+            print(f"없는 번호입니다: {choice}  (0~{max(map(int, MENU))} 중에서 고르세요)")
 
 
 if __name__ == "__main__":

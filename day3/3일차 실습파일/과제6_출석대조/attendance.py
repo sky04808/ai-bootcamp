@@ -2,8 +2,13 @@
 
 이름은 동명이인(예: 김민준 2명)이 있어 키로 쓰지 않는다.
 원본 두 파일은 읽기만 하고, 결과는 출석대조결과.xlsx에 저장한다.
+
+사용법:
+    python attendance.py --dry-run   # 미리보기 (집계·검증만, 파일 안 만듦)
+    python attendance.py             # 실제로 저장
 """
 import re
+import sys
 from datetime import datetime, time
 from pathlib import Path
 
@@ -81,6 +86,7 @@ def write_sheet(wb, title, header, rows, time_col=None, highlight=None):
 
 
 def main():
+    dry_run = "--dry-run" in sys.argv
     applicants = read_rows(APPLY_FILE)
     attendees = read_rows(ATTEND_FILE)
     apply_idx = index_by_phone(applicants, "신청명단")
@@ -144,7 +150,8 @@ def main():
             time_col="도착시간",
         )
 
-    wb.save(OUT_FILE)
+    if not dry_run:
+        wb.save(OUT_FILE)
 
     n_apply, n_attend = len(applicants), len(attendees)
     print(f"신청 {n_apply}명 / 출석부 {n_attend}명")
@@ -153,7 +160,10 @@ def main():
     ok2 = len(present) + len(check) + len(walk_in) == n_attend
     print(f"검증1 출석+확인필요+결석 = {len(present) + len(check) + len(absent)} (신청 {n_apply}) {'OK' if ok1 else 'FAIL'}")
     print(f"검증2 출석+확인필요+현장 등록 = {len(present) + len(check) + len(walk_in)} (출석부 {n_attend}) {'OK' if ok2 else 'FAIL'}")
-    print(f"저장: {OUT_FILE.name}")
+    if dry_run:
+        print(f"미리보기입니다. {OUT_FILE.name} 은 만들지 않았습니다. 저장하려면 --dry-run 없이 실행하세요.")
+    else:
+        print(f"저장: {OUT_FILE.name}")
     if not (ok1 and ok2):
         raise SystemExit(1)
 
