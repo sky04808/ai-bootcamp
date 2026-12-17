@@ -1,6 +1,7 @@
-"""수료증 템플릿(.docx)과 참가자 명단(.xlsx)으로 사람마다 수료증을 만드는 스크립트.
+"""문서 템플릿(.docx)과 참가자 명단(.xlsx)으로 사람마다 문서를 만드는 스크립트.
 
-    python make_docs.py              # 전체
+    python make_docs.py              # 전체 (기본 템플릿: 수료증)
+    python make_docs.py --template 참가확인서_템플릿.docx --limit 3   # 다른 템플릿
     python make_docs.py --limit 3    # 앞에서 3명만 (확인용)
     python make_docs.py --only 김민준 이유나   # 이 이름인 사람만 (동명이인은 모두)
 
@@ -9,8 +10,9 @@
 - 값이 빈 자리는 바로 뒤에 붙은 말까지 통째로 뺍니다.
   예) 학년이 비면 '소속: 심리학과 {{학년}}학년' -> '소속: 심리학과'
 - 같은 사람 중복(이름과 연락처 숫자가 같음)은 한 장만 만듭니다.
-- 파일 이름: 수료증_이름.docx / 동명이인은 두 번째부터 수료증_이름_2.docx, _3 ...
-- 결과: output/수료증/  (템플릿과 명단 파일은 읽기만 합니다)
+- 문서 종류는 템플릿 이름에서 '_템플릿' 을 뺀 부분 (수료증_템플릿.docx -> 수료증)
+- 파일 이름: 종류_이름.docx / 동명이인은 두 번째부터 종류_이름_2.docx, _3 ...
+- 결과: output/종류/  (템플릿과 명단 파일은 읽기만 합니다)
 
 외부 라이브러리 없이 동작합니다 (docx, xlsx 는 XML 파일을 묶은 zip 이라 직접 읽고 씁니다).
 """
@@ -25,14 +27,16 @@ from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-TEMPLATE = HERE / "templates" / "수료증_템플릿.docx"
+TEMPLATE_DIR = HERE / "templates"
+DEFAULT_TEMPLATE = "수료증_템플릿.docx"
 ROSTER = HERE.parent / "연습2_신청서취합" / "참가자명단.xlsx"
 ROSTER_SHEET = "명단"            # 없으면 첫 번째 시트
-OUT_DIR = HERE / "output" / "수료증"
+OUT_ROOT = HERE / "output"
 
 FIXED = {                         # 명단에 없는 자리에 넣을 값
     "과정명": "AI 부트캠프 과정",
     "발급일": "2026년 12월 17일",
+    "행사명": "AI 부트캠프",
 }
 
 M = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
@@ -145,10 +149,18 @@ def safe_filename(name: str) -> str:
 
 # ── 실행 ───────────────────────────────────────────────────────────
 def main():
-    parser = argparse.ArgumentParser(description="사람마다 수료증 만들기")
+    parser = argparse.ArgumentParser(description="사람마다 문서 만들기")
+    parser.add_argument("--template", default=DEFAULT_TEMPLATE,
+                        help=f"템플릿 파일 (이름만 쓰면 templates/ 에서 찾음, 기본: {DEFAULT_TEMPLATE})")
     parser.add_argument("--limit", type=int, help="앞에서 N명만 만들기 (확인용)")
     parser.add_argument("--only", nargs="+", metavar="이름", help="이 이름인 사람만 만들기")
     args = parser.parse_args()
+
+    TEMPLATE = Path(args.template)
+    if not TEMPLATE.exists():
+        TEMPLATE = TEMPLATE_DIR / args.template
+    doc_type = re.sub(r"_?템플릿$", "", TEMPLATE.stem) or TEMPLATE.stem
+    OUT_DIR = OUT_ROOT / doc_type
 
     for path in (TEMPLATE, ROSTER):
         if not path.exists():
@@ -178,7 +190,7 @@ def main():
         name = person["이름"].strip()
         seen[name] += 1
         suffix = "" if seen[name] == 1 else f"_{seen[name]}"
-        plans.append((person, f"수료증_{safe_filename(name)}{suffix}.docx"))
+        plans.append((person, f"{doc_type}_{safe_filename(name)}{suffix}.docx"))
     duplicates = {n: c for n, c in seen.items() if c > 1}
 
     targets = plans
