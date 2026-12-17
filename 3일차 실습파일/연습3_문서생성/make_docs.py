@@ -154,6 +154,7 @@ def main():
                         help=f"템플릿 파일 (이름만 쓰면 templates/ 에서 찾음, 기본: {DEFAULT_TEMPLATE})")
     parser.add_argument("--limit", type=int, help="앞에서 N명만 만들기 (확인용)")
     parser.add_argument("--only", nargs="+", metavar="이름", help="이 이름인 사람만 만들기")
+    parser.add_argument("--dry-run", action="store_true", help="파일을 만들지 않고 만들 목록만 보여주기")
     args = parser.parse_args()
 
     TEMPLATE = Path(args.template)
@@ -202,7 +203,10 @@ def main():
             sys.exit(f"명단에 없는 이름: {', '.join(sorted(unknown))}")
     if args.limit:
         targets = targets[:args.limit]
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    if args.dry_run:
+        print("[미리보기] 파일을 만들지 않습니다. 실행하면 아래 파일을 만듭니다.\n")
+    else:
+        OUT_DIR.mkdir(parents=True, exist_ok=True)
     print(f"템플릿 : {TEMPLATE.name}  (자리: {', '.join(sorted(template_keys))})")
     print(f"명단   : {ROSTER.name}  ({len(people)}행"
           + (f", 같은 사람 중복 {len(skipped)}행 빼고 {len(unique)}명)" if skipped else ")"))
@@ -213,7 +217,7 @@ def main():
         values = {k: v.strip() for k, v in person.items() if not k.startswith("_")}   # 앞뒤 공백만 정리
         values.update(FIXED)
         empty = sorted(k for k in template_keys if k in values and not values[k])
-        missing = make_doc(TEMPLATE, OUT_DIR / filename, values)
+        missing = set() if args.dry_run else make_doc(TEMPLATE, OUT_DIR / filename, values)
         note = []
         if empty:
             note.append(f"빈 값: {', '.join(empty)} (그 부분은 빼고 만듦)")
@@ -226,7 +230,7 @@ def main():
         print(f"  {filename:<22} {person['이름'].strip()} / {shown}" + (f"   ※ {'; '.join(note)}" if note else ""))
 
     partial = len(targets) < len(plans)
-    print(f"\n만든 파일: {len(targets)}개" + (f" (전체 {len(plans)}명 중)" if partial else ""))
+    print(f"\n{'만들 파일' if args.dry_run else '만든 파일'}: {len(targets)}개" + (f" (전체 {len(plans)}명 중)" if partial else ""))
     if duplicates:
         print("동명이인: " + ", ".join(f"{n} {c}명" for n, c in duplicates.items())
               + " -> 두 번째부터 _2, _3 을 붙임")
