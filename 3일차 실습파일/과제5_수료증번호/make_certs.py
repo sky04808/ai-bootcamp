@@ -272,6 +272,7 @@ def main():
     parser = argparse.ArgumentParser(description="수료번호 수료증 + 발급대장")
     parser.add_argument("--limit", type=int, help="번호 순서로 앞에서 N명만 (확인용)")
     parser.add_argument("--roster", help=f"명단 파일 (기본: {ROSTER})")
+    parser.add_argument("--dry-run", action="store_true", help="수료증·발급대장을 쓰지 않고 번호 계획만 보여주기")
     args = parser.parse_args()
     roster = Path(args.roster) if args.roster else ROSTER
     for path in (TEMPLATE, roster):
@@ -284,7 +285,10 @@ def main():
 
     # --limit: 이번에 실제로 만들 사람. 기존 대장에 있는 사람은 다시 만들어도 번호가 같다
     targets = issues[:args.limit] if args.limit else issues
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    if args.dry_run:
+        print("[미리보기] 수료증과 발급대장을 쓰지 않습니다. 실행하면 아래 번호로 만듭니다.\n")
+    else:
+        OUT_DIR.mkdir(parents=True, exist_ok=True)
     print(f"명단   : {roster.name} ({len(people)}행" + (f", 같은 사람 중복 {len(skipped)}행 제외" if skipped else "") + ")")
     print(f"발급대장: {'기존 ' + str(len(ledger_entries)) + '명' if ledger_entries else '없음 (처음 발급)'}")
     print(f"결과   : {OUT_DIR}\n")
@@ -295,7 +299,7 @@ def main():
         values = {k: ("" if v.strip() in EMPTY_WORDS else v.strip()) for k, v in p.items() if not k.startswith("_")}
         empty = sorted(k for k, v in p.items() if not k.startswith("_") and not values[k])
         values.update({"수료번호": it["번호"], "발급일": it["발급일"]})
-        missing = make_doc(OUT_DIR / it["파일"], values)
+        missing = set() if args.dry_run else make_doc(OUT_DIR / it["파일"], values)
         if missing:
             warnings.append(f"{it['파일']}: 채우지 못한 자리 {sorted(missing)}")
         if empty:
@@ -314,17 +318,21 @@ def main():
                        re.sub(r"\D", "", p.get("연락처", "")))
     ordered = sorted(records.items(), key=lambda kv: int(NUMBER_PATTERN.match(kv[0]).group(1)))
     try:
+        if args.dry_run:
+            raise StopIteration
         write_ledger(LEDGER, [
             ("발급대장", [LEDGER_COLUMNS] + [[no, n, d, date, f] for no, (n, d, date, f, _) in ordered]),
             ("식별정보", [["수료번호", "이름", "연락처"]] + [[no, n, ph] for no, (n, _, _, _, ph) in ordered]),
         ])
+    except StopIteration:
+        pass
     except PermissionError:
         sys.exit("발급대장.xlsx 가 엑셀에서 열려 있으면 닫고 다시 실행하세요.")
 
     new_count = sum(1 for it in targets if it["구분"] == "신규")
-    print(f"\n만든 수료증: {len(targets)}장 (신규 번호 {new_count}개, 기존 번호 {len(targets) - new_count}개)"
+    print(f"\n{'만들 수료증' if args.dry_run else '만든 수료증'}: {len(targets)}장 (신규 번호 {new_count}개, 기존 번호 {len(targets) - new_count}개)"
           + (f"  - 전체 {len(issues)}명 중" if len(targets) < len(issues) else ""))
-    print(f"발급대장  : {len(ordered)}명 기록 ({LEDGER.name})")
+    print(f"발급대장  : {len(ordered)}명 {'이 될 예정' if args.dry_run else '기록'} ({LEDGER.name})")
     if skipped:
         print("같은 사람 중복으로 건너뜀: " + ", ".join(f"{p['이름']} ({p['_행']}행 = {k['_행']}행)" for p, k in skipped))
     if dropped:
