@@ -1,0 +1,25 @@
+[2026-12-17 10:15:48] 정리: C:\vibe\day3\sample_downloads
+  이동  3분기_매출.xlsx -> 스프레드시트\3분기_매출.xlsx
+  이동  config.json -> 코드\config.json
+  이동  IMG_2041.JPG -> 이미지\IMG_2041.JPG
+  이동  README.md -> 문서\README.md
+  이동  script.py -> 코드\script.py
+  이동  unknown_file.dat -> 기타\unknown_file.dat
+  이동  강의녹화.mp4 -> 동영상\강의녹화.mp4
+  이동  계약서.pdf -> 문서\계약서.pdf
+  이동  고객목록.csv -> 스프레드시트\고객목록.csv
+  이동  기획안.hwp -> 문서\기획안.hwp
+  이동  로고.svg -> 이미지\로고.svg
+  이동  메모.txt -> 문서\메모.txt
+  이동  발표자료.pptx -> 프레젠테이션\발표자료.pptx
+  이동  배경음악.mp3 -> 음악\배경음악.mp3
+  이동  스크린샷_2026-12-01.png -> 이미지\스크린샷_2026-12-01.png
+  이동  자료모음.7z -> 압축파일\자료모음.7z
+  이동  프로젝트_백업.zip -> 압축파일\프로젝트_백업.zip
+  이동  확장자없는파일 -> 기타\확장자없는파일
+  이동  회의록.docx -> 문서\회의록.docx
+  이동  휴가사진.jpg -> 이미지\휴가사진_1.jpg
+  제외  ChromeSetup.exe (설치 파일)
+  제외  python-installer.msi (설치 파일)
+  합계: 이동 20, 실패 0, 제외 2
+
