@@ -26,7 +26,7 @@ collect.py  →  notices.csv  →  report.py  →  report.html
 | `report_anatomy.md` | 추가 실습 3: `report.html` 구조(HTML, CSS, JavaScript 위치) 정리 |
 | `minipage/` | 추가 실습 4: 미니페이지 세 파일 바꾸기 (분류 필터 완성). 기록은 `minipage/CHANGES.md` |
 | `playwright_pages.md` | 추가 실습 5: Playwright로 1~2페이지 수집 표, 캡처(`screenshots/`), MCP 없이 한 결과와 비교 |
-| `stock_report.py` | KRX CSV로 주간 코스피 리포트 생성 |
+| `stock_report.py` | KRX CSV로 주간 코스피 리포트 생성. CSV(`data_*.csv`)는 브라우저에서 직접 받고 올리지 않음, 지난주 종가가 없으면 `stock_base.csv` 사용 |
 
 ## 4일차 (12/18) 한 일
 
@@ -54,7 +54,9 @@ collect.py  →  notices.csv  →  report.py  →  report.html
 
 ## 처음 설정
 
-1. Discord에서 채널 두 개의 웹후크 URL을 발급합니다 (채널 편집 → 연동 → 웹후크).
+Python 3.14로 만들고 확인했습니다. 외부 라이브러리 없이 표준 라이브러리만 써서 `pip install`은 필요 없습니다.
+
+1. Discord에서 채널 두 개의 웹훅 URL을 발급합니다 (채널 편집 → 연동 → 웹후크).
 2. `day4/.env`에 넣습니다.
    ```
    DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/...        # 개인 채널 (초안)
@@ -70,6 +72,11 @@ python report.py
 python notify.py --dry-run   # 보낼 내용만 확인
 python notify.py             # 개인 채널로 초안
 python approve.py            # 내용 확인 후 y 입력 → 단체 채널로 공유
+
+python report.py --week 2026-12-07   # 지난주 리포트
+python collect_detail.py             # 추가 실습 1: 최근 공지 5개 상세
+python new_alert.py --dry-run        # 추가 실습 2: 새 공지만 확인 (기록하지 않음)
+python stock_report.py               # 코스피 주간 리포트 (data_*.csv 필요)
 ```
 
 ## 예약 실행 등록 방법
@@ -95,7 +102,7 @@ schtasks /delete /tn "주간리포트" /f # 등록 해제
 
 ## 지키는 규칙
 
-- 수집: robots.txt 확인, 요청 간격 1초 이상, 첫 페이지만. 거부되면 우회하지 않음
+- 수집: robots.txt 확인, 요청 간격 1초 이상, 프로그램 수집은 첫 페이지만(추가 실습 5만 Playwright로 2페이지까지). 거부되면 우회하지 않음, 로그인이 필요한 페이지는 다루지 않음
 - 웹훅 주소는 `.env`에만 두고 코드, 메시지, 화면 출력에 넣지 않음
 - 단체 채널로 보내는 코드는 `approve.py` 한 곳뿐
 - 알림과 리포트 문장은 데이터로 확인되는 사실만
