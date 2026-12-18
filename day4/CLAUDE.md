@@ -6,6 +6,9 @@
 - `collect.py` — 학사공지 목록 첫 페이지를 `notices.csv`로 수집 (robots.txt 확인, 요청 간격 1.5초, 글번호 idx로 중복 방지)
 - `notices.csv` — 제목, 날짜, 링크, 키워드 (utf-8-sig)
 - `report.py` — `notices.csv`로 `report_<그 주 월요일>.html`과 `report.html` 생성. `--week YYYY-MM-DD`로 주 지정
+- `stock_report.py` — KRX [개별지수 시세 추이] CSV(`data_*.csv`, cp949)로 주간 코스피 리포트 `stock_report_<월요일>.html` 생성. 파일을 받은 시각이 장 마감(15:30) 전이면 마지막 날 값을 '장중 잠정'으로 표시
+- `stock_base.csv` — CSV에 지난주 종가가 없을 때 쓰는 기준값 (손으로 옮긴 값, 출처 열 필수)
+- KRX 데이터는 사람이 브라우저에서 직접 내려받는다. 프로그램으로 KRX나 네이버 증권을 수집하지 않는다 (네이버 증권 robots.txt는 전체 금지)
 - `4일차/` — 강의 자료 (커밋하지 않음)
 
 ## 리포트 색
@@ -22,8 +25,11 @@
 | 카드 테두리 | `--border` | `rgba(11,11,11,0.10)` | `rgba(255,255,255,0.10)` |
 | 데이터 (선, 막대, 점) | `--series-1` | `#257de0` | `#338ced` |
 | 강조 (머리말, 키워드 태그 테두리) | `--accent` | `#e2603f` | `#e2603f` |
+| 상승 (주식 리포트 전용) | `--up` | `#ec4647` | `#eb6263` |
+| 하락 (주식 리포트 전용) | `--down` | `#257de0` | `#338ced` |
 
 - 차트 데이터는 `--series-1` 한 가지 색만 쓴다. 강조색(`--accent`)은 데이터에 쓰지 않는다.
+- 예외: 주식 리포트의 등락률처럼 +/− 방향을 나타낼 때만 `--up`(빨강)과 `--down`(파랑)을 쓴다 (국내 관례). 색만으로 구분하지 않도록 값에 +/− 부호와 범례를 함께 표시한다.
 - 글자는 항상 `--text-primary` 또는 `--text-secondary`를 쓴다. 데이터 색으로 글자를 칠하지 않는다.
 - 다크 모드는 `prefers-color-scheme: dark`일 때 다크 열의 값으로 바뀐다.
 - 글꼴: `system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif`
