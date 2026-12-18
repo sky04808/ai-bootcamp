@@ -24,6 +24,7 @@ collect.py  →  notices.csv  →  report.py  →  report.html
 | `run.bat` | 예약 실행용: 수집 → 리포트 → 초안 알림. 기록은 `run_log.txt` |
 | `weekly_notice.md` | 연습 3: Playwright MCP로 정리한 이번 주 공지 |
 | `report_anatomy.md` | 추가 실습 3: `report.html` 구조(HTML, CSS, JavaScript 위치) 정리 |
+| `minipage/` | 추가 실습 4: 미니페이지 세 파일 바꾸기 (분류 필터 완성). 기록은 `minipage/CHANGES.md` |
 | `stock_report.py` | KRX CSV로 주간 코스피 리포트 생성 |
 
 ## 처음 설정
