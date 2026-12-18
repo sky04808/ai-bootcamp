@@ -5,14 +5,21 @@
 - 제목에 '장학', '취업', '마감'이 들어가면 표시
 - 결과는 notices.csv (Excel에서 한글이 깨지지 않도록 utf-8-sig)
 - 중복 방지: 이미 notices.csv에 있는 글(같은 글번호 idx)은 다시 저장하지 않음
+- 실패 알림: 접속 실패, robots.txt 거부, 결과 0건, 저장 실패, 예상하지 못한 오류가 나면
+  개인 채널 웹훅(.env의 DISCORD_WEBHOOK_URL)으로 오류 종류와 내용을 보낸다.
+  알림에는 웹훅 주소나 사용자 폴더 경로를 넣지 않는다.
+- 실행 기록: 성공과 실패를 run_log.txt에 한 줄씩 남긴다
 """
 
 import base64
 import csv
+import datetime as dt
 import os
 import html
 import re
+import sys
 import time
+import urllib.error
 import urllib.request
 import urllib.robotparser
 from urllib.parse import urljoin
@@ -22,7 +29,18 @@ LIST_URL = BASE + "/plaza/notice/lesson"
 USER_AGENT = "Mozilla/5.0 (compatible; study-collector)"
 KEYWORDS = ["장학", "취업", "마감"]
 DELAY = 1.5  # 요청 사이 대기(초)
-OUTPUT = "notices.csv"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))  # 어디서 실행해도 같은 폴더에 저장
+OUTPUT = os.path.join(BASE_DIR, "notices.csv")
+LOG_PATH = os.path.join(BASE_DIR, "run_log.txt")
+KST = dt.timezone(dt.timedelta(hours=9))
+
+
+class CollectError(Exception):
+    """알림으로 보낼 실패. kind는 실패 종류, detail은 사람이 읽을 설명."""
+
+    def __init__(self, kind: str, detail: str):
+        super().__init__(f"{kind}: {detail}")
+        self.kind, self.detail = kind, detail
 
 
 def fetch(url: str) -> str:
@@ -86,14 +104,52 @@ def parse(page: str) -> list[dict]:
     return rows
 
 
-def main() -> None:
-    if not check_robots():
-        print("robots.txt가 이 페이지 수집을 허용하지 않아 중단합니다.")
-        return
+def error_text(e: Exception) -> str:
+    """오류를 짧은 설명으로. 웹훅 주소와 사용자 폴더 경로는 지운다."""
+    if isinstance(e, urllib.error.HTTPError):
+        text = f"HTTP {e.code} {e.reason}"
+    elif isinstance(e, urllib.error.URLError):
+        text = f"접속 불가 ({e.reason})"
+    elif isinstance(e, OSError) and e.strerror:
+        text = f"{e.strerror} ({os.path.basename(e.filename or '')})" if e.filename else e.strerror
+    else:
+        text = f"{type(e).__name__}: {e}"
+    text = re.sub(r"https://\S*discord\S*/api/webhooks/\S+", "[웹훅 주소 삭제]", text)
+    return text.replace(os.path.expanduser("~"), "~")
+
+
+def write_csv(notices: list[dict]) -> None:
+    """임시 파일에 다 쓴 다음 바꿔 넣는다. 중간에 실패해도 기존 notices.csv는 그대로 남는다."""
+    tmp = OUTPUT + ".tmp"
+    try:
+        with open(tmp, "w", newline="", encoding="utf-8-sig") as f:
+            writer = csv.DictWriter(f, fieldnames=["제목", "날짜", "링크", "키워드"])
+            writer.writeheader()
+            writer.writerows(notices)
+        os.replace(tmp, OUTPUT)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def run() -> str:
+    """수집 한 번. 성공하면 요약 문장을, 실패하면 CollectError를 낸다."""
+    try:
+        allowed = check_robots()
+    except OSError as e:
+        raise CollectError("사이트 접속 실패", f"robots.txt를 받지 못함 - {error_text(e)}")
+    if not allowed:
+        raise CollectError("수집 중단", "robots.txt가 이 페이지 수집을 허용하지 않음 (우회하지 않음)")
     print("robots.txt 확인: 수집 허용")
 
     time.sleep(DELAY)  # robots.txt 요청과 목록 요청 사이 대기
-    collected = parse(fetch(LIST_URL))  # 첫 페이지만
+    try:
+        page = fetch(LIST_URL)  # 첫 페이지만
+    except OSError as e:
+        raise CollectError("사이트 접속 실패", f"목록 페이지를 받지 못함 - {error_text(e)}")
+    collected = parse(page)
+    if not collected:
+        raise CollectError("결과 0건", "목록에서 공지를 하나도 찾지 못함 (페이지 구조가 바뀌었을 수 있음). notices.csv는 그대로 둠")
 
     existing = load_existing()
     seen = {post_id(n["링크"]) for n in existing}
@@ -105,17 +161,62 @@ def main() -> None:
             new.append(n)
     notices = existing + new
 
-    with open(OUTPUT, "w", newline="", encoding="utf-8-sig") as f:
-        writer = csv.DictWriter(f, fieldnames=["제목", "날짜", "링크", "키워드"])
-        writer.writeheader()
-        writer.writerows(notices)
+    try:
+        write_csv(notices)
+    except OSError as e:
+        raise CollectError("저장 실패", f"notices.csv에 쓰지 못함 - {error_text(e)} (파일이 다른 프로그램에서 열려 있는지 확인). 기존 파일은 그대로 둠")
 
-    print(f"이번 수집: {len(collected)}건 / 새 글: {len(new)}건 / 전체 저장: {len(notices)}건 -> {OUTPUT}")
+    print(f"이번 수집: {len(collected)}건 / 새 글: {len(new)}건 / 전체 저장: {len(notices)}건 -> notices.csv")
     for k in KEYWORDS:
         hits = [n for n in notices if k in n["키워드"]]
         print(f"  {k}: {len(hits)}건")
         for n in hits:
             print(f"    - [{n['날짜']}] {n['제목']}")
+    return f"수집 {len(collected)}건, 새 글 {len(new)}건, 전체 {len(notices)}건"
+
+
+def log(line: str) -> None:
+    try:
+        with open(LOG_PATH, "a", encoding="utf-8") as f:
+            f.write(f"{dt.datetime.now(KST):%Y-%m-%d %H:%M:%S} collect.py {line}\n")
+    except OSError as e:
+        print(f"run_log.txt 기록 실패: {e}", file=sys.stderr)
+
+
+def alert_failure(kind: str, detail: str) -> None:
+    """개인 채널로 실패 알림. 알림이 안 가도 수집 실패 기록은 남긴다."""
+    import notify  # 웹훅 전송은 notify.py의 함수를 같이 쓴다
+
+    url = notify.load_env().get("DISCORD_WEBHOOK_URL", "")
+    if not url:
+        print("알림 생략: .env에 DISCORD_WEBHOOK_URL이 없습니다.", file=sys.stderr)
+        log("알림 생략 (웹훅 주소 없음)")
+        return
+    message = (f"[수집 실패] collect.py · {dt.datetime.now(KST):%Y-%m-%d %H:%M}\n"
+               f"종류: {kind}\n내용: {detail}\n"
+               f"확인: day4/run_log.txt")
+    try:
+        notify.send(url, message)
+        log("실패 알림 보냄")
+    except SystemExit as e:  # notify.send는 전송 실패 시 안내와 함께 종료한다
+        print(e, file=sys.stderr)
+        log(f"실패 알림도 보내지 못함 ({e})")
+
+
+def main() -> None:
+    try:
+        summary = run()
+    except CollectError as e:
+        kind, detail = e.kind, e.detail
+    except Exception as e:  # 예상하지 못한 오류도 알림으로 받는다
+        kind, detail = "예상하지 못한 오류", error_text(e)
+    else:
+        log(f"성공 - {summary}")
+        return
+    print(f"수집 실패 - {kind}: {detail}", file=sys.stderr)
+    log(f"실패 - {kind}: {detail}")
+    alert_failure(kind, detail)
+    sys.exit(1)  # run.bat이 실패를 알 수 있도록
 
 
 if __name__ == "__main__":

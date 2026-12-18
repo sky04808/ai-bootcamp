@@ -15,7 +15,7 @@ collect.py  →  notices.csv  →  report.py  →  report.html
 
 | 파일 | 하는 일 |
 |---|---|
-| `collect.py` | 학사공지 목록 첫 페이지를 `notices.csv`로 수집 (robots.txt 확인, 요청 간격 1.5초, 중복 방지) |
+| `collect.py` | 학사공지 목록 첫 페이지를 `notices.csv`로 수집 (robots.txt 확인, 요청 간격 1.5초, 중복 방지). 실패하면 개인 채널로 오류 알림, `run_log.txt`에 기록 |
 | `collect_detail.py` | 최근 공지 5개 상세 페이지를 읽어 `notices_detail.csv`로 저장 (한 줄 요약: 대상 / 기한) |
 | `new_alert.py` | 공지샘플에서 이미 본 글(`seen_links.txt`)을 빼고 새 공지만 `alert.md`에 기록 |
 | `report.py` | `report_<월요일>.html`과 `report.html` 생성. `--week YYYY-MM-DD`로 주 지정. 상세 표에 제목 검색과 키워드 버튼 |
