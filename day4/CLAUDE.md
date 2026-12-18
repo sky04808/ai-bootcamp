@@ -41,6 +41,7 @@
 - 차트 데이터는 `--series-1` 한 가지 색만 쓴다. 강조색(`--accent`)은 데이터에 쓰지 않는다.
 - 예외: 주식 리포트의 등락률처럼 +/− 방향을 나타낼 때만 `--up`(빨강)과 `--down`(파랑)을 쓴다 (국내 관례). 색만으로 구분하지 않도록 값에 +/− 부호와 범례를 함께 표시한다.
 - 글자는 항상 `--text-primary` 또는 `--text-secondary`를 쓴다. 데이터 색으로 글자를 칠하지 않는다.
+- 상세 표의 검색창과 키워드 버튼도 표의 색만 쓴다: 입력칸 테두리 `--axis`, 버튼 테두리 `--border`, 선택된 버튼 테두리 `--accent`(키워드 태그 테두리와 같은 쓰임, 굵은 글씨도 함께 써서 색만으로 구분하지 않음), 배경 `--surface`, 글자 `--text-primary`.
 - 다크 모드는 `prefers-color-scheme: dark`일 때 다크 열의 값으로 바뀐다.
 - 글꼴: `system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif`
 
