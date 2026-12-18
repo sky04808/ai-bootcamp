@@ -5,7 +5,7 @@
   python new_alert.py --dry-run 고르기만 하고 파일은 바꾸지 않음
 
 입력 (강의 배포 원본은 읽기만 하고 고치지 않는다)
-  4일차_추가실습파일/공지샘플/notices_sample.xlsx (.csv도 가능)
+  extra/공지샘플/notices_sample.xlsx (.csv도 가능)
   seen_links.txt  이미 본 글 링크, 한 줄에 하나. 없으면 공지샘플의 seen_links.docx(.txt)로 처음 만든다
 
 정리 규칙
@@ -26,7 +26,7 @@ import zipfile
 from collections import Counter
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-SAMPLE_DIR = os.path.join(BASE_DIR, "4일차_추가실습파일", "공지샘플")
+SAMPLE_DIR = os.path.join(BASE_DIR, "extra", "공지샘플")
 SEEN_PATH = os.path.join(BASE_DIR, "seen_links.txt")
 ALERT_PATH = os.path.join(BASE_DIR, "alert.md")
 KST = dt.timezone(dt.timedelta(hours=9))
