@@ -12,6 +12,7 @@
 - `approve.py` — `pending_share.json`이 있을 때만 단체 채널 웹훅(`DISCORD_SHARE_WEBHOOK_URL`)으로 공유하고 초안 삭제. 단체 채널로 보내는 코드는 이 파일에만 둔다
 - `run.bat` — 예약 실행용(수집 → 리포트 → 초안 알림, 기록은 `run_log.txt`). 공용 PC라 작업 스케줄러에 등록하지 않고 방법만 README에 둔다
 - `weekly_notice.md` — 연습 3: Playwright MCP로 정리한 이번 주 공지
+- `report_anatomy.md` — 추가 실습 3: `report.html`의 HTML·CSS·JavaScript 위치와 개발자 도구 확인 결과
 - `stock_report.py` — KRX [개별지수 시세 추이] CSV(`data_*.csv`, cp949)로 주간 코스피 리포트 `stock_report_<월요일>.html` 생성. 파일을 받은 시각이 장 마감(15:30) 전이면 마지막 날 값을 '장중 잠정'으로 표시
 - `stock_base.csv` — CSV에 지난주 종가가 없을 때 쓰는 기준값 (손으로 옮긴 값, 출처 열 필수)
 - KRX 데이터는 사람이 브라우저에서 직접 내려받는다. 프로그램으로 KRX나 네이버 증권을 수집하지 않는다 (네이버 증권 robots.txt는 전체 금지)

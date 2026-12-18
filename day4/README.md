@@ -23,6 +23,7 @@ collect.py  →  notices.csv  →  report.py  →  report.html
 | `approve.py` | `pending_share.json`이 있을 때만 단체 채널로 공유하고 초안을 지움 |
 | `run.bat` | 예약 실행용: 수집 → 리포트 → 초안 알림. 기록은 `run_log.txt` |
 | `weekly_notice.md` | 연습 3: Playwright MCP로 정리한 이번 주 공지 |
+| `report_anatomy.md` | 추가 실습 3: `report.html` 구조(HTML, CSS, JavaScript 위치) 정리 |
 | `stock_report.py` | KRX CSV로 주간 코스피 리포트 생성 |
 
 ## 처음 설정
