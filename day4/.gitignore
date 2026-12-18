@@ -11,6 +11,7 @@ krx_data.pdf
 # 승인 대기 초안과 예약 실행 기록
 pending_share.json
 run_log.txt
+*.tmp
 __pycache__/
 
 # 추가 실습 1: 상세 본문과 첨부 원본 (학교 자료라 재배포하지 않음)

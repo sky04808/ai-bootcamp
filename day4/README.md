@@ -50,11 +50,11 @@ python approve.py            # 내용 확인 후 y 입력 → 단체 채널로 �
 
 ## 예약 실행 등록 방법
 
-매주 월요일 오전 9시에 `run.bat`을 실행합니다. 공유는 자동으로 하지 않으므로, 알림을 받은 뒤 `python approve.py`를 직접 실행합니다.
+매주 월요일 오전 10시에 `run.bat`을 실행합니다 (강의자료 예시는 9시, 이 실습에서는 10시로 정함). 공유는 자동으로 하지 않으므로, 알림을 받은 뒤 `python approve.py`를 직접 실행합니다.
 
 **Windows (명령 프롬프트)**
 ```
-schtasks /create /tn "주간리포트" /tr "C:\vibe\day4\run.bat" /sc weekly /d MON /st 09:00
+schtasks /create /tn "주간리포트" /tr "C:\vibe\day4\run.bat" /sc weekly /d MON /st 10:00
 schtasks /query /tn "주간리포트"     # 등록 확인
 schtasks /run /tn "주간리포트"       # 지금 한 번 실행해 보기
 schtasks /delete /tn "주간리포트" /f # 등록 해제
@@ -62,7 +62,7 @@ schtasks /delete /tn "주간리포트" /f # 등록 해제
 
 **macOS (`crontab -e`)**
 ```
-0 9 * * 1  cd ~/vibe/day4 && python3 collect.py && python3 report.py && python3 notify.py
+0 10 * * 1  cd ~/vibe/day4 && python3 collect.py && python3 report.py && python3 notify.py
 ```
 
 주의
