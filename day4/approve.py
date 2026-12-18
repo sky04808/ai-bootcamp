@@ -32,7 +32,12 @@ def main() -> None:
     print(pending["content"])
     print("---")
     if not args.yes:
-        answer = input("단체 채널로 공유할까요? (y/N) ").strip().lower()
+        try:
+            answer = input("단체 채널로 공유할까요? (y/N) ").strip().lower()
+        except EOFError:  # 입력을 받을 수 없는 곳(예약 실행, 자동 실행)에서는 공유하지 않는다
+            print()
+            print("입력을 받을 수 없어 공유하지 않았습니다. 내용을 확인했다면 python approve.py --yes 로 공유하세요.")
+            sys.exit(0)
         if answer != "y":
             print("공유하지 않았습니다. 초안은 그대로 남아 있습니다.")
             sys.exit(0)
