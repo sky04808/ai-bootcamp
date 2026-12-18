@@ -322,7 +322,7 @@ def build(daily, path, monday, now) -> tuple[str, int]:
   --series-1: #257de0; --accent: #e2603f;
   --up: #ec4647; --down: #257de0;
 }}
-@media (prefers-color-scheme: dark) {{
+@media screen and (prefers-color-scheme: dark) {{  /* 인쇄는 항상 라이트 색 */
   .viz-root {{
     color-scheme: dark;
     --page: #0b0b0b; --surface: #191919;
@@ -384,8 +384,15 @@ footer {{ color: var(--text-secondary); font-size: 13px; margin-top: 20px; }}
 #tip {{ position: fixed; pointer-events: none; background: var(--surface); color: var(--text-primary);
   border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font-size: 13px;
   box-shadow: 0 2px 8px rgba(0,0,0,0.15); display: none; }}
-@media (max-width: 720px) {{ .tiles, .grid2 {{ grid-template-columns: 1fr; }} }}
-@media print {{ .card, .tile {{ break-inside: avoid; }} }}
+@media screen and (max-width: 720px) {{ .tiles, .grid2 {{ grid-template-columns: 1fr; }} }}
+@page {{ size: A4 portrait; margin: 12mm; }}
+@media print {{
+  .viz-root {{ background: var(--surface); min-height: 0; }}
+  .wrap {{ max-width: none; padding: 0; }}
+  #tip {{ display: none !important; }}
+  .chart .crosshair {{ visibility: hidden !important; }}
+  .card, .tile, tr, svg {{ break-inside: avoid; }}
+}}
 </style>
 </head>
 <body>

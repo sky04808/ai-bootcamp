@@ -13,7 +13,7 @@
   --series-1: #257de0; --accent: #e2603f;
   --up: #ec4647; --down: #257de0;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {  /* 인쇄는 항상 라이트 색 */
   .viz-root {
     color-scheme: dark;
     --page: #0b0b0b; --surface: #191919;
@@ -75,8 +75,15 @@ footer { color: var(--text-secondary); font-size: 13px; margin-top: 20px; }
 #tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--text-primary);
   border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font-size: 13px;
   box-shadow: 0 2px 8px rgba(0,0,0,0.15); display: none; }
-@media (max-width: 720px) { .tiles, .grid2 { grid-template-columns: 1fr; } }
-@media print { .card, .tile { break-inside: avoid; } }
+@media screen and (max-width: 720px) { .tiles, .grid2 { grid-template-columns: 1fr; } }
+@page { size: A4 portrait; margin: 12mm; }
+@media print {
+  .viz-root { background: var(--surface); min-height: 0; }
+  .wrap { max-width: none; padding: 0; }
+  #tip { display: none !important; }
+  .chart .crosshair { visibility: hidden !important; }
+  .card, .tile, tr, svg { break-inside: avoid; }
+}
 </style>
 </head>
 <body>
@@ -102,7 +109,7 @@ footer { color: var(--text-secondary); font-size: 13px; margin-top: 20px; }
   <th class="num">거래량(천 주)</th><th class="num">거래대금(억 원)</th></tr></thead>
   <tbody><tr><td class='nowrap'>2026-12-14 (월)</td><td class='num'>5,131.24</td><td class='num'>+66.92</td><td class='num'>+1.32%</td><td class='num'>185,555</td><td class='num'>127,784</td></tr><tr><td class='nowrap'>2026-12-15 (화)</td><td class='num'>5,010.04</td><td class='num'>-121.20</td><td class='num'>-2.36%</td><td class='num'>232,421</td><td class='num'>170,369</td></tr><tr><td class='nowrap'>2026-12-16 (수)</td><td class='num'>5,039.69</td><td class='num'>+29.65</td><td class='num'>+0.59%</td><td class='num'>252,765</td><td class='num'>150,534</td></tr><tr><td class='nowrap'>2026-12-17 (목)</td><td class='num'>5,153.66</td><td class='num'>+113.97</td><td class='num'>+2.26%</td><td class='num'>211,023</td><td class='num'>137,382</td></tr><tr class="prov"><td class='nowrap'>2026-12-18 (금) <span class="badge">잠정</span></td><td class='num'>5,179.92</td><td class='num'>+26.26</td><td class='num'>+0.51%</td><td class='num'>39,488</td><td class='num'>27,699</td></tr><tr class='base'><td class='nowrap'>2026-12-11 (지난주 종가)</td><td class='num'>5,064.32</td><td colspan='4' class='muted'>기준값 · 출처: krx_data.pdf (KRX [11005] 개별지수 종합정보 화면 PDF의 일자별 시세 표에서 옮김)</td></tr></tbody></table></section>
 <footer>
-  생성 시각: 2026-12-18 10:03 (한국 시간)<br>
+  생성 시각: 2026-12-18 11:30 (한국 시간)<br>
   출처: 한국거래소 KRX 정보데이터시스템 (data.krx.co.kr) [개별지수 시세 추이] · 입력 파일 data_0020_20261218.csv (2026-12-18 10:00 받음, 화면 기준 20분 지연)<br>
   지난주 종가: krx_data.pdf (KRX [11005] 개별지수 종합정보 화면 PDF의 일자별 시세 표에서 옮김)<br>
   이 리포트는 공개된 시세를 정리한 학습용 자료이며 투자 권유가 아닙니다.
