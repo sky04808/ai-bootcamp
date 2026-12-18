@@ -21,7 +21,7 @@ import re
 import time
 import urllib.request
 import urllib.robotparser
-from urllib.parse import unquote, urljoin
+from urllib.parse import urljoin
 
 from collect import BASE, USER_AGENT, clean, post_id
 
@@ -57,7 +57,8 @@ def polite_get(url: str, check_robots: bool = True) -> bytes:
 
 def parse_detail(page: str) -> dict:
     view = page.split('<div class="board_view">', 1)[-1].split("<!-- end board view", 1)[0]
-    content = re.search(r'<div class="view_content">(.*?)<ul class="attach">', view, re.S)
+    # 본문은 첨부 목록 앞까지. 첨부가 없는 글은 board_view 끝까지
+    content = re.search(r'<div class="view_content">(.*?)(?:<ul class="attach">|\Z)', view, re.S)
     body_html = content.group(1) if content else ""
     body = clean(re.sub(r"<(br|/p|/div|/li|/tr)[^>]*>", "\n", body_html))
     images = len(re.findall(r"<img\b", view))
@@ -82,7 +83,10 @@ def recent_notices(n: int) -> list[dict]:
     with open(LIST_CSV, newline="", encoding="utf-8-sig") as f:
         rows = list(csv.DictReader(f))
     # 날짜가 늦은 순, 같은 날이면 글번호가 큰(나중에 쓴) 순
-    rows.sort(key=lambda r: (r["날짜"], int(post_id(r["링크"]))), reverse=True)
+    def order(r):
+        pid = post_id(r["링크"])
+        return r["날짜"], int(pid) if pid.isdigit() else 0
+    rows.sort(key=order, reverse=True)
     return rows[:n]
 
 
@@ -92,7 +96,11 @@ def main() -> None:
     args = parser.parse_args()
     n = max(1, min(args.n, MAX_COUNT))
 
-    _robots.parse(polite_get(BASE + "/robots.txt", check_robots=False).decode("utf-8", "replace").splitlines())
+    try:
+        robots = polite_get(BASE + "/robots.txt", check_robots=False)
+    except OSError as e:
+        raise SystemExit(f"robots.txt를 확인하지 못해 수집하지 않습니다: {e}")
+    _robots.parse(robots.decode("utf-8", "replace").splitlines())
     os.makedirs(DETAIL_DIR, exist_ok=True)
     existing = load_existing()
     out = []
@@ -102,8 +110,10 @@ def main() -> None:
         print(f"[{r['날짜']}] {r['제목']}")
         try:
             d = parse_detail(polite_get(r["링크"]).decode("utf-8", "replace"))
-        except (PermissionError, OSError) as e:
+        except OSError as e:  # PermissionError(robots 차단)도 OSError에 포함
             print(f"  건너뜀: {e}")
+            if pid in existing:  # 전에 저장한 줄(요약 포함)은 그대로 남긴다
+                out.append(existing[pid])
             continue
 
         with open(os.path.join(DETAIL_DIR, f"{pid}.txt"), "w", encoding="utf-8") as f:
@@ -120,17 +130,19 @@ def main() -> None:
                     print(f"  첨부 이미 있음: {os.path.basename(path)}")
                     continue
                 try:
-                    with open(path, "wb") as f:
-                        f.write(polite_get(url))
-                    print(f"  첨부 받음: {os.path.basename(path)} ({name})")
-                except (PermissionError, OSError) as e:
+                    data = polite_get(url)  # 다 받은 뒤에만 파일을 만든다
+                except OSError as e:
                     print(f"  첨부 건너뜀: {e}")
+                    continue
+                with open(path, "wb") as f:
+                    f.write(data)
+                print(f"  첨부 받음: {os.path.basename(path)} ({name})")
 
         out.append({
             "제목": r["제목"], "날짜": r["날짜"], "링크": r["링크"],
             "한 줄 요약": existing.get(pid, {}).get("한 줄 요약", ""),
             "본문 형태": d["kind"],
-            "첨부": " | ".join(unquote(name) for _, name in d["attach"]),
+            "첨부": " | ".join(name for _, name in d["attach"]),
         })
 
     with open(OUTPUT, "w", newline="", encoding="utf-8-sig") as f:
