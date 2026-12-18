@@ -71,6 +71,8 @@ def send(url: str, content: str) -> None:
         sys.exit(f"알림 전송 실패: HTTP {e.code} {hint}".rstrip())
     except urllib.error.URLError as e:
         sys.exit(f"알림 전송 실패: 네트워크 오류 ({e.reason})")
+    except OSError as e:  # 응답을 기다리다 시간 초과 등 (TimeoutError는 URLError가 아님)
+        sys.exit(f"알림 전송 실패: 네트워크 오류 ({type(e).__name__})")
 
 
 def build_message(rows: list[dict], start: dt.date, end: dt.date) -> str:

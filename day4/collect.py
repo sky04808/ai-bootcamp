@@ -216,6 +216,9 @@ def alert_failure(kind: str, detail: str) -> None:
     except SystemExit as e:  # notify.send는 전송 실패 시 안내와 함께 종료한다
         print(e, file=sys.stderr)
         log(f"실패 알림도 보내지 못함 ({e})")
+    except Exception as e:  # 그 밖의 오류로 알림이 안 가도 실패 기록과 종료 코드 1은 지킨다
+        print(f"알림 전송 실패: {error_text(e)}", file=sys.stderr)
+        log(f"실패 알림도 보내지 못함 ({error_text(e)})")
 
 
 def main() -> None:
