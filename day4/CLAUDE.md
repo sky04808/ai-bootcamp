@@ -6,6 +6,7 @@
 - `collect.py` — 학사공지 목록 첫 페이지를 `notices.csv`로 수집 (robots.txt 확인, 요청 간격 1.5초, 글번호 idx로 중복 방지)
 - `notices.csv` — 제목, 날짜, 링크, 키워드 (utf-8-sig)
 - `collect_detail.py` — 추가 실습 1: `notices.csv`의 최근 공지 5개 상세 페이지를 읽어 `notices_detail.csv`(제목, 날짜, 링크, 한 줄 요약, 본문 형태, 첨부) 저장. 본문이 이미지면 robots.txt가 허용하는 첨부 경로(`/bbs/`)에서 이미지·PDF를 `details/`에 받는다(커밋하지 않음). 본문 이미지 경로(`/data/`, `/cmsware/`)는 요청하지 않는다. 한 줄 요약은 사람(Claude)이 읽고 채우며, 다시 실행해도 유지된다
+- `new_alert.py` — 추가 실습 2: `4일차_추가실습파일/공지샘플/notices_sample.xlsx`에서 `seen_links.txt`에 없는 공지만 골라 `alert.md` 맨 위에 기록하고 `seen_links.txt` 갱신. 같은 링크는 한 번만, 날짜는 YYYY-MM-DD로 통일, 0건이면 '새 공지 없음'. `seen_links.txt`가 없으면 원본 `seen_links.docx`로 처음 만든다 (원본 파일은 고치지 않음. 다시 연습하려면 `seen_links.txt` 삭제)
 - `report.py` — `notices.csv`로 `report_<그 주 월요일>.html`과 `report.html` 생성. `--week YYYY-MM-DD`로 주 지정
 - `notify.py` — 리포트 초안을 개인 채널 웹훅(`DISCORD_WEBHOOK_URL`)으로 보내고 공유할 내용을 `pending_share.json`에 저장. 그 주 공지 0건이면 보내지 않음. `--dry-run`으로 내용만 확인
 - `approve.py` — `pending_share.json`이 있을 때만 단체 채널 웹훅(`DISCORD_SHARE_WEBHOOK_URL`)으로 공유하고 초안 삭제. 단체 채널로 보내는 코드는 이 파일에만 둔다
