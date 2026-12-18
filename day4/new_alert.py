@@ -133,7 +133,7 @@ def save_seen(links: list[str]) -> None:
 def to_date(value: str) -> dt.date:
     """엑셀 날짜 숫자(46357), 2026.12.03, 2026/12/03, 2026-12-03을 date로."""
     value = value.strip()
-    if re.fullmatch(r"\d+(\.0+)?", value):
+    if re.fullmatch(r"\d+(\.\d+)?", value):  # 소수 부분은 시각이므로 버린다
         return EXCEL_EPOCH + dt.timedelta(days=int(float(value)))
     m = re.fullmatch(r"(\d{4})[.\-/]\s*(\d{1,2})[.\-/]\s*(\d{1,2})\.?", value)
     if m:
@@ -179,7 +179,9 @@ def alert_section(new: list[dict], now: dt.datetime, total: int, dup: int) -> st
         "| 날짜 | 분류 | 제목 | 부서 |",
         "|---|---|---|---|",
     ]
-    lines += [f"| {n['날짜']} | {n['분류']} | [{n['제목']}]({n['링크']}) | {n['부서']} |" for n in new]
+    cell = lambda t: t.replace("|", "\\|")  # 표 칸 구분 기호가 제목에 있으면 표가 깨지므로
+    lines += [f"| {n['날짜']} | {cell(n['분류'])} | [{cell(n['제목'])}]({n['링크']}) | {cell(n['부서'])} |"
+              for n in new]
     lines += ["", f"정리: 샘플 {total + dup}줄 중 같은 링크 중복 {dup}줄 제외, 날짜는 YYYY-MM-DD로 통일"]
     return "\n".join(lines) + "\n"
 
@@ -221,7 +223,9 @@ def main() -> None:
     write_alert(alert_section(new, now, len(notices), dup))
     if new:
         save_seen(seen + [n["링크"] for n in new])
-    print(f"alert.md 기록, seen_links.txt {len(seen_set) + len(new)}개로 갱신")
+        print(f"alert.md 기록, seen_links.txt에 {len(new)}개 추가 (전체 {len(seen) + len(new)}줄)")
+    else:
+        print("alert.md 기록, seen_links.txt는 그대로")
 
 
 if __name__ == "__main__":
