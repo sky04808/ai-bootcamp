@@ -328,6 +328,7 @@ footer a {{ color: var(--text-secondary); }}
   .viz-root {{ background: var(--surface); min-height: 0; }}
   .wrap {{ max-width: none; padding: 0; }}
   .filter-bar, .no-match, #tip, details {{ display: none !important; }}
+  .chart .crosshair {{ visibility: hidden !important; }}  /* 마우스를 차트에 올린 채 인쇄해도 점선이 찍히지 않게 */
   tr[hidden] {{ display: table-row; }}  /* 화면에서 걸러 둔 행도 모두 인쇄: 건수와 표가 일치하게 */
   .tile, .card, tr, svg {{ break-inside: avoid; }}
   .detail-card {{ break-inside: auto; }}  /* 긴 상세 표는 행 단위로 넘어가고 머리글은 다음 쪽에 다시 */

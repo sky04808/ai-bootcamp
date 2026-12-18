@@ -85,6 +85,7 @@ footer a { color: var(--text-secondary); }
   .viz-root { background: var(--surface); min-height: 0; }
   .wrap { max-width: none; padding: 0; }
   .filter-bar, .no-match, #tip, details { display: none !important; }
+  .chart .crosshair { visibility: hidden !important; }  /* 마우스를 차트에 올린 채 인쇄해도 점선이 찍히지 않게 */
   tr[hidden] { display: table-row; }  /* 화면에서 걸러 둔 행도 모두 인쇄: 건수와 표가 일치하게 */
   .tile, .card, tr, svg { break-inside: avoid; }
   .detail-card { break-inside: auto; }  /* 긴 상세 표는 행 단위로 넘어가고 머리글은 다음 쪽에 다시 */
@@ -140,7 +141,7 @@ footer a { color: var(--text-secondary); }
   <p class="no-match muted" hidden>조건에 맞는 공지가 없습니다.</p>
 </section>
 <footer>
-  생성 시각: 2026-12-18 11:22 (한국 시간) · 출처: <a href="https://www.cu.ac.kr/plaza/notice/lesson" target="_blank" rel="noopener">대구가톨릭대학교 학사공지(수업/학적)</a><br>
+  생성 시각: 2026-12-18 11:28 (한국 시간) · 출처: <a href="https://www.cu.ac.kr/plaza/notice/lesson" target="_blank" rel="noopener">대구가톨릭대학교 학사공지(수업/학적)</a><br>
   수집 범위: collect.py로 수집한 목록 첫 페이지(고정 공지 포함, 전체 41건) 중 해당 기간의 글만 집계했습니다.
 </footer>
 </div>
