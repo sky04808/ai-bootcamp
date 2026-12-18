@@ -153,9 +153,9 @@ def run() -> str:
 
     try:
         existing = load_existing()
+        seen = {post_id(n["링크"]) for n in existing}  # '링크' 열이 없으면 KeyError
     except (OSError, csv.Error, KeyError) as e:  # 엑셀에서 열어 두면 읽기부터 막힌다
-        raise CollectError("파일 읽기 실패", f"기존 notices.csv를 읽지 못함 - {error_text(e)} (파일이 다른 프로그램에서 열려 있는지 확인). 파일은 그대로 둠")
-    seen = {post_id(n["링크"]) for n in existing}
+        raise CollectError("파일 읽기 실패", f"기존 notices.csv를 읽지 못함 - {error_text(e)} (다른 프로그램에서 열려 있거나 열 이름이 바뀌었는지 확인). 파일은 그대로 둠")
     new = []
     for n in collected:
         pid = post_id(n["링크"])
@@ -179,11 +179,18 @@ def run() -> str:
 
 
 def log(line: str) -> None:
+    """run_log.txt에 한 줄 남긴다.
+
+    run.bat은 이 프로그램의 출력을 run_log.txt로 보내면서 파일을 잡고 있어
+    Windows에서는 여기서 같은 파일을 열 수 없다. 그때는 같은 한 줄을 화면 출력으로
+    내보내 run.bat의 기록에 들어가게 한다.
+    """
+    entry = f"{dt.datetime.now(KST):%Y-%m-%d %H:%M:%S} collect.py {line}"
     try:
         with open(LOG_PATH, "a", encoding="utf-8") as f:
-            f.write(f"{dt.datetime.now(KST):%Y-%m-%d %H:%M:%S} collect.py {line}\n")
-    except OSError as e:
-        print(f"run_log.txt 기록 실패: {e}", file=sys.stderr)
+            f.write(entry + "\n")
+    except OSError:
+        print(entry, flush=True)
 
 
 def alert_failure(kind: str, detail: str) -> None:
