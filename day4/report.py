@@ -225,7 +225,7 @@ def build_report(rows: list[dict], start: dt.date, end: dt.date, now: dt.datetim
     </details>
   </section>
 </div>
-<section class="card">
+<section class="card detail-card">
   <h2>상세 목록 <span class="muted">({len(week)}건)</span></h2>
   <div class="filter-bar" hidden>
     <label class="search"><span class="muted">제목 검색</span>
@@ -255,7 +255,7 @@ def build_report(rows: list[dict], start: dt.date, end: dt.date, now: dt.datetim
   --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
   --series-1: #257de0; --accent: #e2603f;
 }}
-@media (prefers-color-scheme: dark) {{
+@media screen and (prefers-color-scheme: dark) {{  /* 인쇄는 항상 라이트 색: 종이에 어두운 배경이 찍히지 않게 */
   .viz-root {{
     color-scheme: dark;
     --page: #0b0b0b; --surface: #191919;
@@ -321,8 +321,20 @@ footer a {{ color: var(--text-secondary); }}
 #tip {{ position: fixed; pointer-events: none; background: var(--surface); color: var(--text-primary);
   border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font-size: 13px;
   box-shadow: 0 2px 8px rgba(0,0,0,0.15); display: none; }}
-@media (max-width: 720px) {{ .tiles, .grid2 {{ grid-template-columns: 1fr; }} }}
-@media print {{ .viz-root {{ background: #fff; }} details {{ display: none; }} .card, .tile {{ break-inside: avoid; }} }}
+@media screen and (max-width: 720px) {{ .tiles, .grid2 {{ grid-template-columns: 1fr; }} }}
+/* 인쇄용 (추가 실습 8): A4 세로, 검색창·버튼 숨김, 차트와 표가 페이지 중간에 잘리지 않게 */
+@page {{ size: A4 portrait; margin: 12mm; }}
+@media print {{
+  .viz-root {{ background: var(--surface); min-height: 0; }}
+  .wrap {{ max-width: none; padding: 0; }}
+  .filter-bar, .no-match, #tip, details {{ display: none !important; }}
+  tr[hidden] {{ display: table-row; }}  /* 화면에서 걸러 둔 행도 모두 인쇄: 건수와 표가 일치하게 */
+  .tile, .card, tr, svg {{ break-inside: avoid; }}
+  .detail-card {{ break-inside: auto; }}  /* 긴 상세 표는 행 단위로 넘어가고 머리글은 다음 쪽에 다시 */
+  thead {{ display: table-header-group; }}
+  h2 {{ break-after: avoid; }}
+  a {{ text-decoration: none; }}
+}}
 </style>
 </head>
 <body>

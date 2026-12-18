@@ -5,7 +5,7 @@
 ## 완료 조건: 세 가지가 각각 어디에 있는가
 
 - **HTML**: `report.html` 한 파일의 `<body>` 안. `header`(제목), `div.tiles`(핵심 숫자 3개), `section.card`(요약), `div.grid2`(차트 2칸), `section.card`(상세 목록 표), `footer`(생성 시각, 출처) 순서
-- **CSS**: 별도 `style.css` 파일 없이 `<head>` 안의 `<style>` 태그 하나. 색은 `.viz-root`의 CSS 변수(`--series-1` 등)로 정하고, 다크 모드는 `@media (prefers-color-scheme: dark)`, 인쇄는 `@media print`
+- **CSS**: 별도 `style.css` 파일 없이 `<head>` 안의 `<style>` 태그 하나. 색은 `.viz-root`의 CSS 변수(`--series-1` 등)로 정하고, 다크 모드는 `@media screen and (prefers-color-scheme: dark)`(화면에서만), 인쇄는 `@page`와 `@media print`(추가 실습 8에서 A4 세로·검색창 숨김으로 보강)
 - **JavaScript**: 별도 `app.js` 파일 없이 `</body>` 바로 앞의 인라인 `<script>` 하나(21줄). 차트에 마우스를 올리면 `#tip` 말풍선에 값을 띄우고 선 그래프에 세로 안내선(`.crosshair`)을 보여 줌
 
 세 가지가 한 파일에 들어 있는 이유: 리포트를 파일 하나로 주고받기 쉽게 하려고 `report.py`가 HTML 안에 CSS와 JavaScript를 함께 써넣습니다.
