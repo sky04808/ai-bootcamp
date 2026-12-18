@@ -4,3 +4,11 @@ krx_data.pdf
 
 # Playwright MCP 실행 기록과 캡처
 .playwright-mcp/
+
+# 웹훅 주소 같은 비밀 정보
+.env
+
+# 승인 대기 초안과 예약 실행 기록
+pending_share.json
+run_log.txt
+__pycache__/

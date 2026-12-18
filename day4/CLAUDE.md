@@ -6,6 +6,10 @@
 - `collect.py` — 학사공지 목록 첫 페이지를 `notices.csv`로 수집 (robots.txt 확인, 요청 간격 1.5초, 글번호 idx로 중복 방지)
 - `notices.csv` — 제목, 날짜, 링크, 키워드 (utf-8-sig)
 - `report.py` — `notices.csv`로 `report_<그 주 월요일>.html`과 `report.html` 생성. `--week YYYY-MM-DD`로 주 지정
+- `notify.py` — 리포트 초안을 개인 채널 웹훅(`DISCORD_WEBHOOK_URL`)으로 보내고 공유할 내용을 `pending_share.json`에 저장. 그 주 공지 0건이면 보내지 않음. `--dry-run`으로 내용만 확인
+- `approve.py` — `pending_share.json`이 있을 때만 단체 채널 웹훅(`DISCORD_SHARE_WEBHOOK_URL`)으로 공유하고 초안 삭제. 단체 채널로 보내는 코드는 이 파일에만 둔다
+- `run.bat` — 예약 실행용(수집 → 리포트 → 초안 알림, 기록은 `run_log.txt`). 공용 PC라 작업 스케줄러에 등록하지 않고 방법만 README에 둔다
+- `weekly_notice.md` — 연습 3: Playwright MCP로 정리한 이번 주 공지
 - `stock_report.py` — KRX [개별지수 시세 추이] CSV(`data_*.csv`, cp949)로 주간 코스피 리포트 `stock_report_<월요일>.html` 생성. 파일을 받은 시각이 장 마감(15:30) 전이면 마지막 날 값을 '장중 잠정'으로 표시
 - `stock_base.csv` — CSV에 지난주 종가가 없을 때 쓰는 기준값 (손으로 옮긴 값, 출처 열 필수)
 - KRX 데이터는 사람이 브라우저에서 직접 내려받는다. 프로그램으로 KRX나 네이버 증권을 수집하지 않는다 (네이버 증권 robots.txt는 전체 금지)
