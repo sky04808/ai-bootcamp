@@ -5,7 +5,7 @@
 - 제목에 '장학', '취업', '마감'이 들어가면 표시
 - 결과는 notices.csv (Excel에서 한글이 깨지지 않도록 utf-8-sig)
 - 중복 방지: 이미 notices.csv에 있는 글(같은 글번호 idx)은 다시 저장하지 않음
-- 실패 알림: 접속 실패, robots.txt 거부, 결과 0건, 저장 실패, 예상하지 못한 오류가 나면
+- 실패 알림: 접속 실패, robots.txt 거부, 결과 0건, 파일 읽기·저장 실패, 예상하지 못한 오류가 나면
   개인 채널 웹훅(.env의 DISCORD_WEBHOOK_URL)으로 오류 종류와 내용을 보낸다.
   알림에는 웹훅 주소나 사용자 폴더 경로를 넣지 않는다.
 - 실행 기록: 성공과 실패를 run_log.txt에 한 줄씩 남긴다
@@ -151,7 +151,10 @@ def run() -> str:
     if not collected:
         raise CollectError("결과 0건", "목록에서 공지를 하나도 찾지 못함 (페이지 구조가 바뀌었을 수 있음). notices.csv는 그대로 둠")
 
-    existing = load_existing()
+    try:
+        existing = load_existing()
+    except (OSError, csv.Error, KeyError) as e:  # 엑셀에서 열어 두면 읽기부터 막힌다
+        raise CollectError("파일 읽기 실패", f"기존 notices.csv를 읽지 못함 - {error_text(e)} (파일이 다른 프로그램에서 열려 있는지 확인). 파일은 그대로 둠")
     seen = {post_id(n["링크"]) for n in existing}
     new = []
     for n in collected:
@@ -185,7 +188,12 @@ def log(line: str) -> None:
 
 def alert_failure(kind: str, detail: str) -> None:
     """개인 채널로 실패 알림. 알림이 안 가도 수집 실패 기록은 남긴다."""
-    import notify  # 웹훅 전송은 notify.py의 함수를 같이 쓴다
+    try:
+        import notify  # 웹훅 전송은 notify.py의 함수를 같이 쓴다
+    except Exception as e:
+        print(f"알림 생략: notify.py를 불러오지 못함 ({error_text(e)})", file=sys.stderr)
+        log(f"알림 생략 (notify.py를 불러오지 못함: {error_text(e)})")
+        return
 
     url = notify.load_env().get("DISCORD_WEBHOOK_URL", "")
     if not url:

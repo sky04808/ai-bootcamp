@@ -3,7 +3,7 @@
 학교 학사공지를 수집해서(`collect.py`) 주간 리포트 HTML로 만드는(`report.py`) 실습 폴더.
 
 ## 파일
-- `collect.py` — 학사공지 목록 첫 페이지를 `notices.csv`로 수집 (robots.txt 확인, 요청 간격 1.5초, 글번호 idx로 중복 방지). 실패(접속 실패, robots.txt 거부, 결과 0건, 저장 실패, 예상하지 못한 오류)하면 개인 채널 웹훅으로 알리고 종료 코드 1 (추가 실습 7). 성공·실패는 `run_log.txt`(커밋하지 않음)에 한 줄씩 기록. 저장은 임시 파일에 쓴 뒤 바꿔 넣어 실패해도 기존 CSV가 남는다. 알림에는 웹훅 주소와 사용자 폴더 경로를 넣지 않는다
+- `collect.py` — 학사공지 목록 첫 페이지를 `notices.csv`로 수집 (robots.txt 확인, 요청 간격 1.5초, 글번호 idx로 중복 방지). 실패(접속 실패, robots.txt 거부, 결과 0건, 파일 읽기·저장 실패, 예상하지 못한 오류)하면 개인 채널 웹훅으로 알리고 종료 코드 1 (추가 실습 7). 성공·실패는 `run_log.txt`(커밋하지 않음)에 한 줄씩 기록. 저장은 임시 파일에 쓴 뒤 바꿔 넣어 실패해도 기존 CSV가 남는다. 알림에는 웹훅 주소와 사용자 폴더 경로를 넣지 않는다
 - `notices.csv` — 제목, 날짜, 링크, 키워드 (utf-8-sig)
 - `collect_detail.py` — 추가 실습 1: `notices.csv`의 최근 공지 5개 상세 페이지를 읽어 `notices_detail.csv`(제목, 날짜, 링크, 한 줄 요약, 본문 형태, 첨부) 저장. 본문이 이미지면 robots.txt가 허용하는 첨부 경로(`/bbs/`)에서 이미지·PDF를 `details/`에 받는다(커밋하지 않음). 본문 이미지 경로(`/data/`, `/cmsware/`)는 요청하지 않는다. 한 줄 요약은 사람(Claude)이 읽고 채우며, 다시 실행해도 유지된다
 - `new_alert.py` — 추가 실습 2: `extra/공지샘플/notices_sample.xlsx`에서 `seen_links.txt`에 없는 공지만 골라 `alert.md` 맨 위에 기록하고 `seen_links.txt` 갱신. 같은 링크는 한 번만, 날짜는 YYYY-MM-DD로 통일, 0건이면 '새 공지 없음'. `seen_links.txt`가 없으면 원본 `seen_links.docx`로 처음 만든다 (원본 파일은 고치지 않음. 다시 연습하려면 `seen_links.txt` 삭제)
