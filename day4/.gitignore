@@ -12,3 +12,6 @@ krx_data.pdf
 pending_share.json
 run_log.txt
 __pycache__/
+
+# 추가 실습 1: 상세 본문과 첨부 원본 (학교 자료라 재배포하지 않음)
+details/
