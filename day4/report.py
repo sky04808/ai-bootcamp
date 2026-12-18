@@ -145,7 +145,7 @@ def build_report(rows: list[dict], start: dt.date, end: dt.date, now: dt.datetim
     ]
 
     period = f"{start:%Y-%m-%d} (월) ~ {end:%Y-%m-%d} (일)"
-    is_partial = start <= today < end
+    is_partial = start <= today <= end  # 일요일도 하루가 끝나기 전이므로 진행 중
 
     # ---- 해석 문장: 데이터로 확인되는 사실만
     facts = []
