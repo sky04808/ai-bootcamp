@@ -198,7 +198,8 @@ def build_report(rows: list[dict], start: dt.date, end: dt.date, now: dt.datetim
         kw_rows = "".join(f"<tr><td>{k}</td><td class='num'>{v}</td></tr>" for k, v in kw_sorted)
 
         detail_rows = "".join(
-            f"<tr><td class='nowrap'>{r['date']:%Y-%m-%d}</td>"
+            f"<tr data-title=\"{html.escape(r['제목'])}\" data-keywords=\"{html.escape(','.join(r['keywords']))}\">"
+            f"<td class='nowrap'>{r['date']:%Y-%m-%d}</td>"
             f"<td><a href=\"{html.escape(r['링크'])}\" target=\"_blank\" rel=\"noopener\">{html.escape(r['제목'])}</a></td>"
             f"<td>{''.join(f'<span class=\"tag\">{html.escape(k)}</span>' for k in r['keywords'])}</td></tr>"
             for r in week
@@ -226,8 +227,18 @@ def build_report(rows: list[dict], start: dt.date, end: dt.date, now: dt.datetim
 </div>
 <section class="card">
   <h2>상세 목록 <span class="muted">({len(week)}건)</span></h2>
+  <div class="filter-bar" hidden>
+    <label class="search"><span class="muted">제목 검색</span>
+      <input type="search" id="q" placeholder="예: 장학금" autocomplete="off"></label>
+    <div class="kw-buttons" role="group" aria-label="키워드로 거르기">
+      <button type="button" data-kw="" class="active" aria-pressed="true">전체</button>
+      {''.join(f'<button type="button" data-kw="{k}" aria-pressed="false">{k}</button>' for k in KEYWORDS)}
+    </div>
+    <span class="muted" id="shown" aria-live="polite"></span>
+  </div>
   <table class="detail"><thead><tr><th>날짜</th><th>제목</th><th>키워드</th></tr></thead>
   <tbody>{detail_rows}</tbody></table>
+  <p class="no-match muted" hidden>조건에 맞는 공지가 없습니다.</p>
 </section>"""
 
     return f"""<!DOCTYPE html>
@@ -295,6 +306,16 @@ a {{ color: var(--text-primary); }}
 .tag {{ display: inline-block; padding: 1px 8px; margin-right: 4px; border-radius: 999px;
   font-size: 12px; border: 1px solid var(--accent); color: var(--text-primary); }}
 .empty p {{ margin: 4px 0; }}
+.filter-bar {{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 12px; }}
+.filter-bar[hidden], .no-match[hidden], tr[hidden] {{ display: none; }}
+.search {{ display: flex; align-items: center; gap: 8px; }}
+.search input {{ font: inherit; font-size: 14px; padding: 6px 10px; min-width: 200px;
+  color: var(--text-primary); background: var(--surface); border: 1px solid var(--axis); border-radius: 8px; }}
+.kw-buttons {{ display: flex; gap: 6px; }}
+.kw-buttons button {{ font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 999px; cursor: pointer;
+  color: var(--text-primary); background: var(--surface); border: 1px solid var(--border); }}
+.kw-buttons button.active {{ border-color: var(--accent); font-weight: 700; }}
+.no-match {{ margin: 12px 0 0; }}
 footer {{ color: var(--text-secondary); font-size: 13px; margin-top: 20px; }}
 footer a {{ color: var(--text-secondary); }}
 #tip {{ position: fixed; pointer-events: none; background: var(--surface); color: var(--text-primary);
@@ -342,6 +363,44 @@ footer a {{ color: var(--text-secondary); }}
       if (cross) cross.style.visibility = 'hidden';
     }});
   }});
+}})();
+
+// 상세 목록 거르기: 제목 검색 + 키워드 버튼 (둘 다 맞는 행만 보임)
+(function () {{
+  var bar = document.querySelector('.filter-bar');
+  if (!bar) return;  // 공지가 없는 주에는 표가 없음
+  var input = document.getElementById('q');
+  var shown = document.getElementById('shown');
+  var noMatch = document.querySelector('.no-match');
+  var rows = document.querySelectorAll('table.detail tbody tr');
+  var buttons = bar.querySelectorAll('.kw-buttons button');
+  var keyword = '';
+
+  function apply() {{
+    var q = input.value.trim().toLowerCase();
+    var visible = 0;
+    rows.forEach(function (tr) {{
+      var okText = tr.dataset.title.toLowerCase().indexOf(q) !== -1;
+      var okKw = !keyword || tr.dataset.keywords.split(',').indexOf(keyword) !== -1;
+      tr.hidden = !(okText && okKw);
+      if (!tr.hidden) visible += 1;
+    }});
+    shown.textContent = (q || keyword) ? rows.length + '건 중 ' + visible + '건 표시' : '';
+    noMatch.hidden = visible > 0;
+  }}
+
+  input.addEventListener('input', apply);
+  buttons.forEach(function (b) {{
+    b.addEventListener('click', function () {{
+      keyword = b.dataset.kw;
+      buttons.forEach(function (x) {{
+        x.classList.toggle('active', x === b);
+        x.setAttribute('aria-pressed', x === b);
+      }});
+      apply();
+    }});
+  }});
+  bar.hidden = false;  // JavaScript가 동작할 때만 검색창을 보여 준다
 }})();
 </script>
 </body>

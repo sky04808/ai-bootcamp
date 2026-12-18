@@ -18,7 +18,7 @@ collect.py  →  notices.csv  →  report.py  →  report.html
 | `collect.py` | 학사공지 목록 첫 페이지를 `notices.csv`로 수집 (robots.txt 확인, 요청 간격 1.5초, 중복 방지) |
 | `collect_detail.py` | 최근 공지 5개 상세 페이지를 읽어 `notices_detail.csv`로 저장 (한 줄 요약: 대상 / 기한) |
 | `new_alert.py` | 공지샘플에서 이미 본 글(`seen_links.txt`)을 빼고 새 공지만 `alert.md`에 기록 |
-| `report.py` | `report_<월요일>.html`과 `report.html` 생성. `--week YYYY-MM-DD`로 주 지정 |
+| `report.py` | `report_<월요일>.html`과 `report.html` 생성. `--week YYYY-MM-DD`로 주 지정. 상세 표에 제목 검색과 키워드 버튼 |
 | `notify.py` | 개인 채널로 초안 알림. 그 주 공지가 0건이면 보내지 않음. 공유할 내용을 `pending_share.json`에 저장 |
 | `approve.py` | `pending_share.json`이 있을 때만 단체 채널로 공유하고 초안을 지움 |
 | `run.bat` | 예약 실행용: 수집 → 리포트 → 초안 알림. 기록은 `run_log.txt` |
