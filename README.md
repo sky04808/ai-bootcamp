@@ -8,7 +8,9 @@
 | [day2](day2/) | 2일차 (12/16): [공학용 계산기](day2/공학용_계산기/) (함수, 진법 변환, 그래프), [공부일지](day2/공부일지/) (일지, 뽀모도로 타이머, 기록·통계, `day2/공부일지/README.md` 참고), [Git 연습](day2/git연습/) (커밋, 브랜치, Pull Request 실습) |
 | [day3](day3/) | 3일차 (12/17): 파일 정리, 신청서 취합, 수료증 일괄 생성, PDF 처리, 업무 자동화 메뉴 (`day3/README.md` 참고) |
 | [day4](day4/) | 4일차 (12/18): 학사공지 수집, 주간 리포트(차트·검색·인쇄용 디자인), Discord 초안 알림과 승인 후 공유, 실패 알림, Playwright MCP, 미니페이지 HTML·CSS·JavaScript (`day4/README.md` 참고) |
+| [day5](day5/) | 5일차 (12/21): [자기소개](day5/자기소개/)에 RAG 챗봇 추가. 오른쪽 아래 '물어보기'로 방문자가 로그인 없이 질문하면, Supabase Edge Function(`ask-profile`)이 자기소개 자료를 Gemini 임베딩으로 찾아 그 내용만 근거로 답함. 질문 길이·하루 횟수 제한 (Supabase 로그인·RLS·회사규정 챗봇 실습은 별도 저장소) |
 
 ## 공통 규칙
 - 이름·연락처가 들어 있는 명단, 발급대장, 결과물(`output/`)은 올리지 않습니다 (`.gitignore`).
 - 웹훅 주소 같은 비밀 정보(`.env`), 강의 배포 자료, KRX에서 받은 원본 CSV와 학교 공지 첨부 원본은 올리지 않습니다.
+- Gemini API 키와 Supabase service_role 키는 Supabase 서버의 비밀값으로만 두고 올리지 않습니다. 페이지에 들어 있는 Supabase publishable 키는 원래 공개용입니다.
