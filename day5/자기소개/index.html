@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>김성현 자기소개</title>
+<meta name="claude:search" content="컴퓨터공학과 학생 개발자 김성현의 자기소개 페이지입니다. 어두운 첫 화면에서 이름이 해독되듯 나타나고, 그 둘레를 기술들이 궤도를 그리며 돕니다. 두 프로젝트 카드를 누르면 색이 퍼지는 전환과 함께 각 프로젝트의 소개 페이지로 넘어갑니다. 궤도의 Git을 누르면 GitHub로 이동하는 인터랙티브 개발자 포트폴리오 홈페이지입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=IBM+Plex+Mono:wght@500&family=Gaegu:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="common.css">
+<style>
+/* 첫 화면: 데이터 궤도 */
+.hero{position:relative;overflow:hidden;min-height:100vh;min-height:100svh;padding:0;background:radial-gradient(ellipse 75% 60% at 50% 40%,#fcfaf4 0%,#f4ede1 58%,#e9dcc8 100%);color:#3b2a1e;color-scheme:light;display:flex;flex-direction:column}
+#grid{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.replay{position:absolute;right:clamp(14px,3vw,34px);top:18px;z-index:9;font:500 13px var(--mono);letter-spacing:.06em;color:#6e5b4a;background:rgba(255,255,255,.6);border:1px solid rgba(59,42,30,.2);border-radius:30px;padding:0 16px;min-height:44px;cursor:pointer;transition:color .2s,border-color .2s}
+.replay:hover{color:#3b2a1e;border-color:#9a6b43}
+.stage{position:relative;height:clamp(480px,68vh,700px);margin-top:-10px;z-index:2}
+#orb{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.core{position:absolute;left:50%;top:50%;translate:-50% -50%;text-align:center;z-index:5;width:min(860px,92vw);pointer-events:none}
+.core .hi{font:600 clamp(16px,1.7vw,21px)/1.5 inherit;color:#6e5b4a;margin:0}
+.core .hi #wave{font:700 1.25em var(--hand);color:#b0663f;margin-right:4px}
+.core .hi b{color:#3b2a1e}
+.core h1{margin:10px 0 0;font-size:clamp(42px,7.4vw,108px);line-height:1.06;letter-spacing:-.045em;font-weight:700;background:linear-gradient(100deg,#2f2119 25%,#9a6b43 45%,#2f2119 62%,#5a4433 85%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sheen 14s linear infinite}
+.core h1 .sm{font-size:.42em;letter-spacing:-.02em}
+@keyframes sheen{to{background-position:-250% 0}}
+.core .say{text-shadow:0 0 10px #f8f4ec,0 0 3px #f8f4ec;margin:18px auto 0;max-width:560px;color:#5c4a3c;font-size:clamp(15px,1.5vw,18px);line-height:1.75}
+.rot{text-shadow:none;display:inline-block;color:#fffaf2;background:linear-gradient(180deg,#a8774c,#8a5c38);white-space:nowrap;padding:0 8px;border-radius:6px;font-weight:700}
+.pl{text-decoration:none;position:absolute;left:0;top:0;z-index:3;translate:-50% -50%;display:flex;align-items:center;gap:8px;white-space:nowrap;border:0;background:none;padding:8px 6px;min-height:44px;cursor:pointer;font:500 calc(var(--z) * .22 + 1px) var(--mono);letter-spacing:.02em;color:#4a3626;will-change:transform}
+.pl::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c);flex:none}
+.pl:hover{color:#1d140e}
+.pl.f{--c:#3f8f63}.pl.n{--c:#4a63c9}.pl.s{--c:#c27a2c}
+.pl i{position:absolute;top:calc(100% + 6px);left:50%;translate:-50% 0;font:500 11px var(--mono);font-style:normal;white-space:nowrap;color:#f8f4ec;background:#3b2a1e;border:1px solid #3b2a1e;border-radius:20px;padding:2px 9px;opacity:0;transition:opacity .2s}
+.pl:hover i,.pl:focus-visible i{opacity:1}
+.pl:focus-visible{outline:2px solid #9a6b43;outline-offset:3px}
+/* 프로젝트 카드: 크기와 각도가 다른 두 장 */
+.pjs{position:relative;z-index:4;display:flex;justify-content:center;align-items:flex-start;flex-wrap:wrap;gap:22px 34px;padding:0 20px calc(clamp(60px,9vh,100px) + 56px);margin-top:10px;perspective:1200px}
+.pj{--mx:50%;--my:50%;position:relative;display:block;text-decoration:none;color:#3b2a1e;border-radius:22px;padding:26px 28px 24px;background:radial-gradient(400px circle at var(--mx) var(--my),rgba(255,255,255,.9),transparent 50%),#fbf7ef;border:1px solid #dccbb2;box-shadow:0 22px 40px -26px rgba(74,48,26,.55);transition:transform .25s ease-out,border-color .3s;transform-style:preserve-3d}
+.pj::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1.5px;background:radial-gradient(260px circle at var(--mx) var(--my),var(--c),transparent 60%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.pj.c{--c:#4a63c9;width:min(460px,100%);rotate:-2.5deg}
+.pj.f{--c:#3f8f63;width:min(400px,100%);rotate:2deg;margin-top:46px}
+.pj small{font:500 12px var(--mono);letter-spacing:.12em;color:var(--c)}
+.pj b{display:block;font-size:clamp(26px,3vw,34px);letter-spacing:-.02em;margin:6px 0 6px}
+.pj span{color:#7a6655;font-size:15px}
+.pj em{position:absolute;right:18px;top:-14px;font:700 17px var(--hand);font-style:normal;background:var(--paper);color:var(--paperink);padding:1px 10px;rotate:5deg}
+.pj .go{position:absolute;right:22px;bottom:20px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#fff;font-weight:700;transition:rotate .3s}
+.pj:hover .go{rotate:-45deg}
+.pj .go+span,.pj span{display:block;padding-right:54px}
+@media(max-width:640px){.stage{height:640px}.core{width:74vw}.core .say{font-size:14px}.core h1{font-size:clamp(34px,10.5vw,46px)}.core .hi{font-size:14px}}
+@media(max-width:700px){.pj.f{margin-top:0}.pj.c,.pj.f{rotate:0deg}}
+
+/* 우드톤: 아래 원목 책상, 위 얇은 원목 몰딩 */
+.hero::before{content:"";position:absolute;left:0;right:0;top:0;height:10px;z-index:1;background:linear-gradient(180deg,#8a5c38,#a8774c 60%,#7a4f2f);box-shadow:0 3px 8px -2px rgba(74,48,26,.35)}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:56px;z-index:1;
+ background:linear-gradient(180deg,rgba(255,255,255,.28),transparent 8px),
+ repeating-linear-gradient(177deg,transparent 0 5px,rgba(70,40,18,.10) 5px 6px,transparent 6px 13px,rgba(255,235,200,.08) 13px 15px),
+ repeating-radial-gradient(ellipse 160px 14px at 30% 120%,#a9784d 0 6px,#9b6a42 6px 11px,#ae7f55 11px 15px),
+ #a3724a;border-top:1px solid #7a4f2f;box-shadow:0 -10px 24px -12px rgba(74,48,26,.45)}
+.replay{top:26px!important}
+/* 처음 등장 */
+.boot .core h1,.boot .core .hi,.boot .core .say,.boot .pj{opacity:0}
+.on .core .hi{animation:up .7s .1s backwards}
+.on .core .say{animation:up .8s 1.5s backwards}
+.on .pj.c{animation:card .9s 1.8s cubic-bezier(.2,1.3,.4,1) backwards}
+.on .pj.f{animation:card .9s 2s cubic-bezier(.2,1.3,.4,1) backwards}
+@keyframes up{from{opacity:0;transform:translateY(24px)}}
+@keyframes card{from{opacity:0;transform:translateY(80px) rotateX(40deg)}}
+@media(prefers-reduced-motion:reduce){.core h1{animation:none}}
+
+</style>
+</head>
+<body>
+
+<header class="band hero boot" id="top">
+  <canvas id="grid" aria-hidden="true"></canvas>
+  <button class="replay" id="replay">다시 보기 ↻</button>
+  <div class="stage" id="stage">
+    <canvas id="orb" aria-hidden="true"></canvas>
+    <div class="core">
+      <p class="hi"><span id="wave" style="display:inline-block">안녕하세요!</span> 컴퓨터공학전공 <b>김성현</b>입니다.</p>
+      <h1 id="name" aria-label="데이터로 일상을 돌보는 개발자">데이터로 일상을<br>돌보는 개발자</h1>
+      <p class="say">공공데이터로 <span class="rot" id="rot">생활을 챙기는</span> 서비스를 만들어요. 급식표, 날씨, 약 정보, 레시피처럼 이미 공개된 데이터로 매일 하는 귀찮은 확인을 대신해 줍니다.</p>
+    </div>
+    <button class="pl n" data-o="0" data-a="0" style="--z:92px">Python<i>돌봄 비서</i></button>
+    <button class="pl f" data-o="0" data-a="1.57" style="--z:86px">JS<i>알뜰 냉장고</i></button>
+    <button class="pl s" data-o="0" data-a="3.14" style="--z:82px">공공 데이터<i>둘 다</i></button>
+    <button class="pl f" data-o="0" data-a="4.71" style="--z:76px">HTML CSS<i>알뜰 냉장고</i></button>
+    <button class="pl n" data-o="1" data-a=".8" style="--z:72px">MCP 서버<i>돌봄 비서</i></button>
+    <button class="pl n" data-o="1" data-a="2.4" style="--z:64px">pytest<i>돌봄 비서</i></button>
+    <button class="pl n" data-o="1" data-a="3.9" style="--z:64px">Docker<i>돌봄 비서</i></button>
+    <a class="pl s" data-o="1" data-a="5.5" style="--z:70px" href="https://github.com/sky04808" aria-label="GitHub sky04808 열기">Git · GitHub<i>GitHub 열기 ↗</i></a>
+  </div>
+  <nav class="pjs" aria-label="프로젝트">
+    <a class="pj c" href="care.html" data-go="#2a1c14"><em>혼자 만듦</em><small>PROJECT 01</small><b>우리집 돌봄 비서</b><span>Python MCP 서버 · 2026 Be My Agent 출품</span><i class="go" aria-hidden="true">→</i></a>
+    <a class="pj f" href="fridge.html" data-go="#f3ece0"><em>팀장</em><small>PROJECT 02</small><b>알뜰 냉장고</b><span>웹앱 · 창의도전학기제 수상</span><i class="go" aria-hidden="true">→</i></a>
+  </nav>
+</header>
+
+
+
+<script src="common.js"></script>
+<script src="chatbot.js"></script>
+<script>
+{
+const {$, $$, still, reveal} = window.site;
+const hero = $('#top'), stage = $('#stage');
+const rnd = (a, b) => a + Math.random() * (b - a);
+let mx = -9999, my = -9999, tiltX = 0, tiltY = 0, t0 = performance.now();
+
+/* 이름 해독: 아무 글자나 돌다가 하나씩 제자리를 찾음 */
+const nameEl = $('#name');
+const finalHTML = nameEl.innerHTML;
+const lines = ['데이터로 일상을', '돌보는 개발자'];
+function decode() {
+  if (still) { nameEl.innerHTML = finalHTML; return; }
+  let f = 0;
+  const total = lines.join('').length;
+  const tick = () => {
+    f++; let k = 0;
+    nameEl.innerHTML = lines.map(line => [...line].map(ch => { const done = ch === ' ' || f > 8 + (k++) * 3; return done ? ch : String.fromCharCode(0xAC00 + Math.floor(Math.random() * 11172)); }).join('')).join('<br>');
+    if (f < 8 + total * 3) setTimeout(tick, 40); else nameEl.innerHTML = finalHTML;
+  };
+  tick();
+}
+
+/* 배경: 점 격자. 마우스 근처는 밝아지고, 처음엔 가운데서 물결이 퍼지고, 데이터 신호가 선을 따라 달림 */
+const g = $('#grid'), gx = g.getContext('2d');
+let GW = 0, GH = 0, pulses = [], ripple = 0, stars = [], waves = [], sparks = [];
+const SC = ['#ffc93a', '#5fd6a4', '#8ea2ff', '#ff7a8a', '#ffffff', '#ffb59e'];
+function boom(x, y, n = 46) {
+  if (still) return;
+  waves.push({x, y, r: 6, a: .9, c: SC[Math.floor(Math.random() * 4)]});
+  for (let k = 0; k < n; k++) { const a = Math.random() * 6.283, v = rnd(2, 9); sparks.push({x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2, r: rnd(1.5, 3.5), l: 0, m: rnd(40, 80), c: SC[k % SC.length]}); }
+}
+const GAP = 30;
+function gsize() { const r = g.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); GW = r.width; GH = r.height; g.width = GW * d; g.height = GH * d; gx.setTransform(d, 0, 0, d, 0, 0); }
+function addPulse() {
+  const horiz = Math.random() < .5;
+  pulses.push(horiz ? {h: 1, line: Math.floor(rnd(1, GH / GAP)) * GAP, p: -40, v: rnd(3, 6), c: Math.random() < .5 ? '#ffc93a' : '#5fd6a4'}
+                    : {h: 0, line: Math.floor(rnd(1, GW / GAP)) * GAP, p: -40, v: rnd(3, 6), c: Math.random() < .5 ? '#ffc93a' : '#8ea2ff'});
+}
+function drawGrid(now) {
+  gx.clearRect(0, 0, GW, GH);
+  const cx0 = GW / 2, cy0 = GH * .42;
+  for (let y = GAP / 2; y < GH; y += GAP) for (let x = GAP / 2; x < GW; x += GAP) {
+    const dm = Math.hypot(x - mx, y - my), dc = Math.hypot(x - cx0, y - cy0);
+    let a = .1, r = 1;
+    if (dm < 170) { const k = 1 - dm / 170; a += k * .25; r += k * .6; }
+    const rw = Math.abs(dc - ripple); if (ripple && rw < 60) { const k = 1 - rw / 60; a += k * .7; r += k * 1.6; }
+    gx.globalAlpha = Math.min(a, 1); gx.fillStyle = '#8a6a4c';
+    gx.fillRect(x - r / 2, y - r / 2, r, r);
+  }
+  for (const q of pulses) {
+    q.p += q.v;
+    const grad = q.h ? gx.createLinearGradient(q.p - 140, 0, q.p, 0) : gx.createLinearGradient(0, q.p - 140, 0, q.p);
+    grad.addColorStop(0, 'transparent'); grad.addColorStop(1, q.c);
+    gx.globalAlpha = .8; gx.strokeStyle = grad; gx.lineWidth = 1.5; gx.beginPath();
+    if (q.h) { gx.moveTo(q.p - 140, q.line); gx.lineTo(q.p, q.line); } else { gx.moveTo(q.line, q.p - 140); gx.lineTo(q.line, q.p); }
+    gx.stroke(); gx.fillStyle = q.c; gx.beginPath(); q.h ? gx.arc(q.p, q.line, 2.5, 0, 7) : gx.arc(q.line, q.p, 2.5, 0, 7); gx.fill();
+  }
+  pulses = pulses.filter(q => q.p < (q.h ? GW : GH) + 160);
+
+  if (ripple) { ripple += 9; if (ripple > Math.hypot(GW, GH)) ripple = 0; }
+  gx.globalAlpha = 1;
+}
+
+/* 궤도: 기울어진 두 고리 위를 기술이 돌고, 뒤로 가면 이름 뒤로 숨음 */
+const o = $('#orb'), ox = o.getContext('2d');
+let SW = 0, SH = 0, cr = null;
+function osize() { const r = o.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); SW = r.width; SH = r.height; o.width = SW * d; o.height = SH * d; ox.setTransform(d, 0, 0, d, 0, 0); const a = $('.core .say').getBoundingClientRect(), b = $('.core h1').getBoundingClientRect(); cr = {l: Math.min(a.left, b.left) - r.left - 20, r: Math.max(a.right, b.right) - r.left + 20, t: b.top - r.top + b.height * .15, b: a.bottom - r.top + 16}; }
+const COL = {n: '#7d93ff', f: '#4fd69c', s: '#ffb23a'};
+const pls = $$('.pl').map(el => ({el, ring: +el.dataset.o, a: +el.dataset.a, hover: false, sc: 1, trail: [], size: parseFloat(el.style.getPropertyValue('--z')), col: COL[el.classList[1]]}));
+pls.forEach(p => { p.el.addEventListener('pointerenter', () => p.hover = true); p.el.addEventListener('pointerleave', () => p.hover = false);
+});
+const rings = () => {
+  const small = SW < 640;
+  if (small) { const R = SW / 2 - 66; return [{rx: R, ry: Math.min(SH * .47, R * 1.5), sp: .00008}, {rx: R * .9, ry: Math.min(SH * .47, R * 1.5) * .86, sp: -.00011}]; }
+  const R0 = Math.min(SW / 2 - 90, 640), R1 = R0 * .72, k = .37 + tiltY * .08;
+  return [{rx: R0, ry: R0 * k, sp: .00008}, {rx: R1, ry: R1 * k, sp: -.00011}];
+};
+let enter = 0, speedMul = 1;
+function drawOrb(now, dt) {
+  ox.clearRect(0, 0, SW, SH);
+  const cx = SW / 2 + tiltX * 20, cy = SH / 2 + 6, rs = rings(), rot = tiltX * .12;
+  const e = Math.min(1, enter);
+  const ease = 1 - Math.pow(1 - e, 3);
+  rs.forEach((r, i) => {
+    ox.save(); ox.translate(cx, cy); ox.rotate(rot - .08);
+    ox.globalAlpha = .28 * ease; ox.strokeStyle = '#8a6a4c'; ox.lineWidth = 1; ox.setLineDash([]);
+    ox.beginPath(); ox.ellipse(0, 0, r.rx * ease, r.ry * ease, 0, 0, Math.PI * 2 * ease); ox.stroke();
+    ox.restore();
+  });
+  const small = SW < 640;
+  for (const p of pls) {
+    const r = rs[p.ring];
+    if (!p.hover) p.a += r.sp * dt * speedMul;
+    const ang = p.a + (1 - ease) * 3 * (p.ring ? -1 : 1);
+    let x = Math.cos(ang) * r.rx * ease, y = Math.sin(ang) * r.ry * ease;
+    const xr = x * Math.cos(rot - .08) - y * Math.sin(rot - .08), yr = x * Math.sin(rot - .08) + y * Math.cos(rot - .08);
+    const depth = Math.sin(ang);
+    p.sc += (1 - p.sc) * .08;
+    const s = (small ? .8 : 1) * (.9 + (depth + 1) * .06) * (.6 + .4 * ease);
+    p.el.style.transform = `translate(${(cx + xr).toFixed(1)}px,${(cy + yr).toFixed(1)}px) scale(${s.toFixed(3)})`;
+    const px = cx + xr, py = cy + yr, inText = cr && px > cr.l && px < cr.r && py > cr.t && py < cr.b;
+    p.el.style.zIndex = (depth > 0 && !inText) || p.hover ? 6 : 3;
+    p.el.style.opacity = (inText && !p.hover ? .15 : depth > 0 ? 1 : .45 + (depth + 1) * .25) * Math.min(1, ease * 1.5);
+    p.el.style.filter = 'none';
+    p.pos = [px, py]; p.depth = depth;
+  }
+}
+
+/* 프로젝트 카드: 마우스 따라 기울고 테두리 빛이 따라옴 */
+$$('.pj').forEach(c => {
+  c.addEventListener('pointermove', e => {
+    const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    c.style.setProperty('--mx', x * 100 + '%'); c.style.setProperty('--my', y * 100 + '%');
+    if (!still) c.style.transform = `rotateY(${(x - .5) * 14}deg) rotateX(${(.5 - y) * 12}deg) translateZ(10px)`;
+  });
+  c.addEventListener('pointerleave', () => { c.style.transform = ''; });
+});
+
+hero.addEventListener('pointermove', e => {
+  const r = hero.getBoundingClientRect(); mx = e.clientX - r.left; my = e.clientY - r.top;
+  tiltX = (mx / r.width - .5) * 2; tiltY = (my / r.height - .5) * 2;
+});
+hero.addEventListener('pointerleave', () => { mx = my = -9999; tiltX = tiltY = 0; });
+
+let run = false, last = performance.now();
+function loop(now) {
+  const dt = Math.min(now - last, 50); last = now;
+  if (enter < 1) enter += dt / 1600;
+  drawGrid(now); drawOrb(now, dt);
+  if (run) requestAnimationFrame(loop);
+}
+function sizeAll() { gsize(); osize(); if (still) { drawGrid(0); drawOrb(0, 0); } }
+new ResizeObserver(sizeAll).observe(hero);
+sizeAll();
+
+function play() {
+  hero.classList.remove('on'); void hero.offsetWidth;
+  hero.classList.remove('boot'); hero.classList.add('on');
+  enter = still ? 1 : 0;
+  pls.forEach(p => p.sc = 1);
+  decode();
+  if (still) { drawGrid(0); drawOrb(0, 0); }
+}
+$('#replay').addEventListener('click', play);
+if (!still) {
+  new IntersectionObserver(es => { const v = es[0].isIntersecting; if (v && !run) { run = true; last = performance.now(); requestAnimationFrame(loop); } else if (!v) run = false; }).observe(hero);
+}
+play();
+
+/* 인사 흔들기, 바뀌는 문구 */
+if (!still) $('#wave').animate([{transform:'rotate(0)'},{transform:'rotate(-5deg)'},{transform:'rotate(4deg)'},{transform:'rotate(-2deg)'},{transform:'rotate(0)'},{transform:'rotate(0)'}], {duration: 2200, iterations: Infinity, delay: 400});
+const words = ['생활을 챙기는', '급식을 확인하는', '냉장고를 비우는', '약을 살피는', '날씨를 챙기는'];
+const rot = $('#rot'); let wi = 0;
+if (!still) setInterval(() => {
+  rot.animate([{opacity: 1, transform: 'none'}, {opacity: 0, transform: 'translateY(-.4em) rotateX(70deg)'}], {duration: 340, easing: 'ease-in'}).onfinish = () => {
+    wi = (wi + 1) % words.length; rot.textContent = words[wi];
+    rot.animate([{opacity: 0, transform: 'translateY(.5em) rotateX(-70deg)'}, {opacity: 1, transform: 'none'}], {duration: 450, easing: 'cubic-bezier(.2,1.4,.4,1)'});
+  };
+}, 2600);
+
+reveal();
+
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,110 @@
+/* 자기소개 챗봇: 오른쪽 아래 버튼을 누르면 열리는 대화창.
+   질문은 Supabase Edge Function(ask-profile)이 자기소개 자료를 찾아 Gemini로 답한다. 로그인 없이 사용. */
+(() => {
+  const ENDPOINT = 'https://euaunxtwwvawsqwwavfc.supabase.co/functions/v1/ask-profile';
+  const API_KEY = 'sb_publishable_N-3-UIOCXV68z1yy3SaIyw_Z64p2KyG'; // 공개용 키
+  const STORE = 'profile-chat';
+  const EXAMPLES = ['어떤 프로젝트를 했어?', '돌봄 비서는 어떤 서비스야?', '알뜰 냉장고 추천 공식은?', '어떤 기술을 쓸 줄 알아?'];
+  const HELLO = '안녕하세요! 김성현 소개 도우미예요.\n성현 님과 두 프로젝트(우리집 돌봄 비서, 알뜰 냉장고)에 대해 궁금한 걸 물어보세요.';
+
+  // 페이지를 옮겨 다녀도 대화가 이어지게 탭 안에서만 저장
+  let log = [];
+  try { log = JSON.parse(sessionStorage.getItem(STORE) || '[]'); } catch (e) {}
+  const save = () => { try { sessionStorage.setItem(STORE, JSON.stringify(log.slice(-20))); } catch (e) {} };
+
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+
+  // 답변의 **굵게**와 GitHub 주소만 꾸미고, 나머지는 글자 그대로
+  function format(text) {
+    const esc = text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    return esc
+      .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+      .replace(/https:\/\/github\.com\/[\w\-\/]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+  }
+
+  const btn = el('button', 'cb-open');
+  btn.type = 'button';
+  btn.setAttribute('aria-expanded', 'false');
+  btn.setAttribute('aria-controls', 'cb-panel');
+  btn.innerHTML = '<span aria-hidden="true">💬</span> 물어보기';
+
+  const panel = el('section', 'cb-panel');
+  panel.id = 'cb-panel';
+  panel.hidden = true;
+  panel.setAttribute('aria-label', '김성현 소개 챗봇');
+  panel.innerHTML = `
+    <header class="cb-head"><b>성현 소개 도우미</b><span>자기소개 페이지 내용으로 답해요</span>
+      <button type="button" class="cb-close" aria-label="챗봇 닫기">×</button></header>
+    <div class="cb-log" role="log" aria-live="polite"></div>
+    <div class="cb-ex"></div>
+    <form class="cb-form">
+      <label class="cb-sr" for="cb-q">질문</label>
+      <textarea id="cb-q" rows="1" maxlength="300" placeholder="궁금한 걸 물어보세요"></textarea>
+      <button type="submit" class="cb-send">보내기</button>
+    </form>`;
+  document.body.append(btn, panel);
+
+  const $log = panel.querySelector('.cb-log');
+  const $ex = panel.querySelector('.cb-ex');
+  const $q = panel.querySelector('#cb-q');
+  const $send = panel.querySelector('.cb-send');
+  let busy = false;
+
+  function bubble(role, text, cls = '') {
+    const b = el('div', `cb-msg cb-${role} ${cls}`);
+    if (role === 'model') b.innerHTML = format(text); else b.textContent = text;
+    $log.append(b);
+    $log.scrollTop = $log.scrollHeight;
+    return b;
+  }
+  function draw() {
+    $log.textContent = '';
+    bubble('model', HELLO);
+    log.forEach((t) => bubble(t.role, t.text));
+    $ex.hidden = log.length > 0;
+  }
+  EXAMPLES.forEach((q) => { const b = el('button', '', q); b.type = 'button'; b.onclick = () => ask(q); $ex.append(b); });
+
+  async function ask(question) {
+    question = question.trim();
+    if (!question || busy) return;
+    busy = true; $send.disabled = true; $ex.hidden = true; $q.value = '';
+    bubble('user', question);
+    const wait = bubble('model', '자료를 찾아보는 중…', 'cb-wait');
+    let answer = null, error = null;
+    try {
+      const res = await fetch(ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: API_KEY },
+        body: JSON.stringify({ question, history: log.slice(-6) }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.answer) answer = data.answer; else error = data.error || `오류가 났어요 (${res.status}).`;
+    } catch (e) {
+      error = '인터넷 연결을 확인해 주세요.';
+    }
+    wait.remove();
+    if (answer) {
+      bubble('model', answer);
+      log.push({ role: 'user', text: question }, { role: 'model', text: answer });
+      save();
+    } else {
+      bubble('model', error, 'cb-err');
+    }
+    busy = false; $send.disabled = false; $q.focus();
+  }
+
+  function toggle(open) {
+    panel.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+    btn.classList.toggle('on', open);
+    if (open) { if (!$log.children.length) draw(); $q.focus(); } else btn.focus();
+  }
+  btn.onclick = () => toggle(panel.hidden);
+  panel.querySelector('.cb-close').onclick = () => toggle(false);
+  panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggle(false); });
+  panel.querySelector('.cb-form').addEventListener('submit', (e) => { e.preventDefault(); ask($q.value); });
+  $q.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask($q.value); }
+  });
+})();
