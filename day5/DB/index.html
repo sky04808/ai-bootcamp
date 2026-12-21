@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>내 규정 관리</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, "Malgun Gothic", sans-serif; background: #f4f5f7; color: #1f2328; }
+  header { background: #fff; border-bottom: 1px solid #ddd; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { font-size: 18px; margin: 0; }
+  main { max-width: 760px; margin: 32px auto; padding: 0 16px; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 20px; margin-bottom: 16px; }
+  label { display: block; font-size: 13px; color: #555; margin: 12px 0 4px; }
+  input, textarea { width: 100%; padding: 9px 10px; border: 1px solid #ccc; border-radius: 6px; font: inherit; }
+  textarea { min-height: 80px; resize: vertical; }
+  button { padding: 8px 16px; border: 0; border-radius: 6px; background: #2563eb; color: #fff; font: inherit; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.secondary { background: #e5e7eb; color: #1f2328; }
+  .row { display: flex; gap: 8px; margin-top: 14px; align-items: center; }
+  .badge { display: inline-block; font-size: 12px; background: #eef2ff; color: #3730a3; border-radius: 999px; padding: 2px 10px; }
+  .meta { font-size: 12px; color: #777; }
+  .msg { font-size: 13px; }
+  .msg.error { color: #b91c1c; }
+  .msg.ok { color: #15803d; }
+  .hidden { display: none; }
+  .login { max-width: 380px; margin: 60px auto; }
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;align-items:center;gap:16px">
+    <h1>내 규정 관리</h1>
+    <a href="chat.html" style="font-size:14px;color:#2563eb;text-decoration:none">회사규정 챗봇</a>
+  </div>
+  <div id="userBox" class="hidden">
+    <span id="userEmail" class="meta"></span>
+    <button id="logoutBtn" class="secondary">로그아웃</button>
+  </div>
+</header>
+
+<main>
+  <!-- 로그인 화면 -->
+  <p id="fatal" class="msg error"></p>
+
+  <section id="loginView" class="card login">
+    <h2 style="margin-top:0">로그인</h2>
+    <form id="loginForm">
+      <label for="email">이메일</label>
+      <input id="email" type="email" required autocomplete="username" placeholder="user1@example.com">
+      <label for="password">비밀번호</label>
+      <input id="password" type="password" required autocomplete="current-password">
+      <div class="row">
+        <button type="submit" id="loginBtn">로그인</button>
+        <span id="loginMsg" class="msg"></span>
+      </div>
+    </form>
+  </section>
+
+  <!-- 규정 목록 화면 -->
+  <section id="listView" class="hidden">
+    <p class="meta">내가 담당하는 규정만 보입니다. 제목과 내용을 고친 뒤 저장하세요.</p>
+    <div id="list"></div>
+  </section>
+</main>
+
+<script>
+  const SUPABASE_URL = 'https://euaunxtwwvawsqwwavfc.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_N-3-UIOCXV68z1yy3SaIyw_Z64p2KyG'; // 공개용 키 (RLS로 보호)
+  const $ = (id) => document.getElementById(id);
+
+  // 어떤 오류든 화면에 보여 주기 (빈 화면 방지)
+  function fatal(text) { $('fatal').textContent = '오류: ' + text; }
+  window.addEventListener('error', (e) => fatal(e.message));
+  window.addEventListener('unhandledrejection', (e) => fatal(e.reason && e.reason.message || String(e.reason)));
+
+  // 파일을 더블클릭해 열 때(file://) 브라우저에 따라 localStorage·잠금 기능이 막힐 수 있어 대비
+  function pickStorage() {
+    try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); return localStorage; }
+    catch (e) { const m = {}; return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = v; }, removeItem: (k) => { delete m[k]; } }; }
+  }
+
+  if (!window.supabase) fatal('Supabase 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하세요.');
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: {
+      storage: pickStorage(),
+      lock: async (name, timeout, fn) => fn(), // 탭 하나에서만 쓰므로 잠금 생략
+    },
+  });
+
+  function showMsg(el, text, type) {
+    el.textContent = text;
+    el.className = 'msg ' + (type || '');
+  }
+
+  // 로그인 상태에 따라 화면 전환
+  async function render(session) {
+    if (!session) {
+      $('loginView').classList.remove('hidden');
+      $('listView').classList.add('hidden');
+      $('userBox').classList.add('hidden');
+      return;
+    }
+    $('loginView').classList.add('hidden');
+    $('listView').classList.remove('hidden');
+    $('userBox').classList.remove('hidden');
+    $('userEmail').textContent = session.user.email + ' ';
+    await loadList();
+  }
+
+  // 내 규정 불러오기 (RLS가 자기 규정만 돌려줌)
+  async function loadList() {
+    const list = $('list');
+    list.textContent = '불러오는 중...';
+    const { data, error } = await sb
+      .from('data')
+      .select('id, title, content, created_at, category:category_id ( title )')
+      .order('id');
+
+    list.textContent = '';
+    if (error) {
+      const p = document.createElement('p');
+      showMsg(p, '불러오기 실패: ' + error.message, 'error');
+      list.appendChild(p);
+      return;
+    }
+    if (data.length === 0) {
+      const p = document.createElement('p');
+      p.className = 'meta';
+      p.textContent = '담당하는 규정이 없습니다.';
+      list.appendChild(p);
+      return;
+    }
+    data.forEach((row) => list.appendChild(makeCard(row)));
+  }
+
+  // 규정 하나를 수정 가능한 카드로 만들기
+  function makeCard(row) {
+    const card = document.createElement('div');
+    card.className = 'card';
+
+    const badge = document.createElement('span');
+    badge.className = 'badge';
+    badge.textContent = row.category ? row.category.title : '분류 없음';
+
+    const titleLabel = document.createElement('label');
+    titleLabel.textContent = '제목';
+    const titleInput = document.createElement('input');
+    titleInput.value = row.title;
+
+    const contentLabel = document.createElement('label');
+    contentLabel.textContent = '내용';
+    const contentInput = document.createElement('textarea');
+    contentInput.value = row.content || '';
+
+    const saveBtn = document.createElement('button');
+    saveBtn.textContent = '저장';
+    const msg = document.createElement('span');
+    msg.className = 'msg';
+
+    saveBtn.addEventListener('click', async () => {
+      const title = titleInput.value.trim();
+      if (!title) { showMsg(msg, '제목을 입력하세요.', 'error'); return; }
+      saveBtn.disabled = true;
+      showMsg(msg, '저장 중...');
+      const { data, error } = await sb
+        .from('data')
+        .update({ title, content: contentInput.value })
+        .eq('id', row.id)
+        .select('id');
+      saveBtn.disabled = false;
+      if (error) showMsg(msg, '저장 실패: ' + error.message, 'error');
+      else if (!data || data.length === 0) showMsg(msg, '수정 권한이 없습니다.', 'error');
+      else {
+        showMsg(msg, '저장했습니다.', 'ok');
+        // 바뀐 규정을 챗봇이 바로 찾을 수 있도록 임베딩 다시 만들기
+        sb.functions.invoke('embed-data').then(({ error }) => {
+          if (error) showMsg(msg, '저장했습니다. (챗봇 반영은 실패: 나중에 다시 저장하세요)', 'error');
+        });
+      }
+    });
+
+    const row1 = document.createElement('div');
+    row1.className = 'row';
+    row1.append(saveBtn, msg);
+
+    card.append(badge, titleLabel, titleInput, contentLabel, contentInput, row1);
+    return card;
+  }
+
+  $('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('loginBtn');
+    btn.disabled = true;
+    showMsg($('loginMsg'), '로그인 중...');
+    const { data, error } = await sb.auth.signInWithPassword({
+      email: $('email').value.trim(),
+      password: $('password').value,
+    });
+    btn.disabled = false;
+    if (error) { showMsg($('loginMsg'), '로그인 실패: ' + error.message, 'error'); return; }
+    showMsg($('loginMsg'), '');
+    $('password').value = '';
+    await render(data.session);
+  });
+
+  $('logoutBtn').addEventListener('click', () => {
+    // 화면부터 바로 바꾸고, 세션 정리는 뒤에서
+    $('list').textContent = '';
+    render(null);
+    sb.auth.signOut({ scope: 'local' }).catch(() => {});
+  });
+
+  // 첫 로딩: 이미 로그인돼 있으면 바로 목록, 아니면 로그인 화면
+  sb.auth.getSession()
+    .then(({ data }) => render(data.session))
+    .catch((e) => { fatal(e.message); render(null); });
+</script>
+</body>
+</html>
