@@ -9,6 +9,8 @@ const DIMENSIONS = 768;
 const MATCH_COUNT = 4;
 const MAX_QUESTION = 500;
 const MAX_HISTORY = 6;
+const LIMIT_PER_USER = 30; // 한 사람당 하루 질문 수
+const LIMIT_TOTAL = 100;   // 전체 하루 질문 수
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -34,6 +36,11 @@ async function gemini(path: string, key: string, body: unknown) {
   });
   if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 300)}`);
   return res.json();
+}
+
+async function sha256(text: string) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 Deno.serve(async (req) => {
@@ -63,6 +70,14 @@ Deno.serve(async (req) => {
         .slice(-MAX_HISTORY)
         .map((t) => ({ role: t.role, text: t.text.slice(0, 1500) }))
     : [];
+
+  // 하루 호출 수 제한 (사용자 id는 해시로만 기록)
+  const userHash = await sha256(`${auth.user.id}|${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!.slice(-16)}`);
+  const { data: usage, error: usageErr } = await sb.rpc("bump_chat_usage", { p_ip_hash: userHash, p_bot: "regulations" });
+  if (usageErr) { console.error(usageErr); return json({ error: "잠시 후 다시 시도하세요." }, 500); }
+  const u = Array.isArray(usage) ? usage[0] : usage;
+  if (u?.ip_count > LIMIT_PER_USER) return json({ error: "오늘 질문 횟수를 다 썼습니다. 내일 다시 이용하세요." }, 429);
+  if (u?.total_count > LIMIT_TOTAL) return json({ error: "오늘 전체 질문 횟수가 다 찼습니다. 내일 다시 이용하세요." }, 429);
 
   try {
     // 1) 질문 임베딩. "그럼 보고서는?" 같은 이어지는 질문도 찾을 수 있게 직전 질문을 함께 넣는다

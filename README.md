@@ -39,6 +39,7 @@ curl -X POST https://<프로젝트>.supabase.co/functions/v1/embed-data -H "Auth
 2. DB 함수 `match_regulations`로 코사인 유사도가 높은 규정 4개 검색 (서버 함수만 실행 가능)
 3. `gemini-3.5-flash-lite`가 찾은 규정만 근거로 답변, 규정에 없으면 "찾을 수 없습니다"
 - 로그인한 사용자만 사용 가능 (anon 키만으로는 401)
+- 하루 질문 수 제한: 한 사람당 30회, 전체 100회 (`chat_usage` 테이블에 사용자 id 해시로 기록, 넘으면 429)
 - 화면에는 유사도 0.66 이상인 규정만 근거로 표시
 
 ## 실행
