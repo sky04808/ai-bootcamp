@@ -35,6 +35,8 @@ curl -X POST https://<프로젝트>.supabase.co/functions/v1/embed-data -H "Auth
 
 ## 챗봇 (RAG)
 
+> DB 실습용이라 지금은 Supabase의 `ask-regulations`, `embed-data` 함수를 비공개 안내(503)만 돌려주는 코드로 바꿔 막아 두었습니다. 다시 쓰려면 이 저장소의 함수 코드를 다시 배포하면 됩니다.
+
 1. 질문을 `gemini-embedding-2`로 임베딩 (이어지는 질문은 직전 질문과 함께)
 2. DB 함수 `match_regulations`로 코사인 유사도가 높은 규정 4개 검색 (서버 함수만 실행 가능)
 3. `gemini-3.5-flash-lite`가 찾은 규정만 근거로 답변, 규정에 없으면 "찾을 수 없습니다"
