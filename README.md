@@ -6,7 +6,9 @@ Supabase 로그인과 RLS(행 단위 보안)로 **담당자가 자기 규정만 
 
 | 파일 | 설명 |
 |---|---|
-| `index.html` | 로그인 → 내 규정 목록 → 제목·내용 수정 → 로그아웃 |
+| `index.html` | 로그인 → 내 규정 목록 → 제목·내용 수정 → 로그아웃 (저장하면 임베딩 자동 갱신) |
+| `chat.html` | 회사규정 챗봇. 로그인한 직원은 전체 규정에 대해 질문 가능 |
+| `supabase/functions/ask-regulations/index.ts` | 챗봇 Edge Function (질문 임베딩 → 비슷한 규정 검색 → Gemini 답변) |
 | `.mcp.json` | Claude Code에서 쓰는 Supabase MCP 서버 설정 |
 | `supabase/functions/embed-data/index.ts` | 규정을 Gemini로 임베딩해 저장하는 Edge Function |
 
@@ -30,6 +32,14 @@ Supabase 로그인과 RLS(행 단위 보안)로 **담당자가 자기 규정만 
 ```bash
 curl -X POST https://<프로젝트>.supabase.co/functions/v1/embed-data -H "Authorization: Bearer <anon 키>"
 ```
+
+## 챗봇 (RAG)
+
+1. 질문을 `gemini-embedding-2`로 임베딩 (이어지는 질문은 직전 질문과 함께)
+2. DB 함수 `match_regulations`로 코사인 유사도가 높은 규정 4개 검색 (서버 함수만 실행 가능)
+3. `gemini-3.5-flash-lite`가 찾은 규정만 근거로 답변, 규정에 없으면 "찾을 수 없습니다"
+- 로그인한 사용자만 사용 가능 (anon 키만으로는 401)
+- 화면에는 유사도 0.66 이상인 규정만 근거로 표시
 
 ## 실행
 
