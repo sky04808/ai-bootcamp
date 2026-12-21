@@ -10,8 +10,8 @@ const DIMENSIONS = 768;
 const MATCH_COUNT = 5;
 const MAX_QUESTION = 300;
 const MAX_HISTORY = 6;
-const LIMIT_PER_IP = 30;   // 한 사람(IP)당 하루 질문 수
-const LIMIT_TOTAL = 500;   // 전체 하루 질문 수
+const LIMIT_PER_IP = 20;   // 한 사람(IP)당 하루 질문 수
+const LIMIT_TOTAL = 100;   // 전체 하루 질문 수
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
