@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>김성현 소개 챗봇</title>
+<title>회사규정 챗봇</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   * { box-sizing: border-box; }
@@ -43,7 +43,7 @@
 <body>
 <header>
   <div style="display:flex;align-items:center;gap:16px">
-    <h1>김성현 소개 챗봇</h1>
+    <h1>회사규정 챗봇</h1>
     <nav><a href="index.html">내 규정 관리</a></nav>
   </div>
   <div id="userBox" class="hidden">
@@ -58,7 +58,7 @@
   <!-- 로그인 화면 -->
   <section id="loginView" class="card login">
     <h2 style="margin-top:0">로그인</h2>
-    <p class="meta">로그인하면 김성현의 자기소개와 프로젝트, 회사 규정에 대해 물어볼 수 있습니다.</p>
+    <p class="meta">회사 계정으로 로그인하면 규정에 대해 물어볼 수 있습니다.</p>
     <form id="loginForm">
       <label for="email">이메일</label>
       <input id="email" type="email" required autocomplete="username" placeholder="user1@example.com">
@@ -75,16 +75,16 @@
   <section id="chatView" class="hidden">
     <div id="log"></div>
     <div class="examples" id="examples">
-      <button type="button">어떤 프로젝트를 했어?</button>
-      <button type="button">우리집 돌봄 비서는 어떤 서비스야?</button>
-      <button type="button">알뜰 냉장고 추천 공식은?</button>
-      <button type="button">어떤 기술을 쓸 줄 알아?</button>
+      <button type="button">연차휴가는 며칠이야?</button>
+      <button type="button">비밀번호는 얼마마다 바꿔야 해?</button>
+      <button type="button">출장 경비 정산은 언제까지?</button>
+      <button type="button">노트북을 집에 가져가도 돼?</button>
     </div>
     <form id="askForm">
-      <textarea id="question" maxlength="500" placeholder="자기소개나 프로젝트에 대해 물어보세요 (Enter 보내기, Shift+Enter 줄바꿈)"></textarea>
+      <textarea id="question" maxlength="500" placeholder="회사 규정에 대해 물어보세요 (Enter 보내기, Shift+Enter 줄바꿈)"></textarea>
       <button type="submit" id="askBtn">보내기</button>
     </form>
-    <p class="meta">답변은 등록된 자기소개 페이지와 회사 규정만 근거로 합니다.</p>
+    <p class="meta">답변은 등록된 회사 규정만 근거로 합니다. 중요한 일은 담당 부서에 한 번 더 확인하세요.</p>
   </section>
 </main>
 
@@ -119,7 +119,7 @@
     if (loggedIn) {
       $('userEmail').textContent = session.user.email + ' ';
       if (!$('log').children.length) {
-        addBubble('bot', '안녕하세요! 컴퓨터공학전공 김성현을 소개하는 챗봇이에요.\n자기소개, 우리집 돌봄 비서(Python MCP 서버), 알뜰 냉장고(웹앱)에 대해 물어보세요. 회사 규정 질문도 받아요.');
+        addBubble('bot', '안녕하세요. 회사 규정에 대해 궁금한 점을 물어보세요.\n근무시간, 연차휴가, 승진·평가, 비밀번호, 정보자산 반출, 출입, 문서 관리, 비품 구매, 출장 규정이 등록되어 있습니다.');
       }
       $('question').focus();
     }
