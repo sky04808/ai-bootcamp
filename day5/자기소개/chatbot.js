@@ -4,6 +4,7 @@
   const ENDPOINT = 'https://euaunxtwwvawsqwwavfc.supabase.co/functions/v1/ask-profile';
   const API_KEY = 'sb_publishable_N-3-UIOCXV68z1yy3SaIyw_Z64p2KyG'; // 공개용 키
   const STORE = 'profile-chat';
+  const TIMEOUT_MS = 25000; // 서버는 임베딩 검색 + Gemini 답변을 차례로 하므로 여유 있게 25초
   const EXAMPLES = ['어떤 프로젝트를 했어?', '돌봄 비서는 어떤 서비스야?', '알뜰 냉장고 추천 공식은?', '어떤 기술을 쓸 줄 알아?'];
   const HELLO = '안녕하세요! 김성현 소개 도우미예요.\n성현 님과 두 프로젝트(우리집 돌봄 비서, 알뜰 냉장고)에 대해 궁금한 걸 물어보세요.';
 
@@ -71,27 +72,40 @@
     busy = true; $send.disabled = true; $ex.hidden = true; $q.value = '';
     bubble('user', question);
     const wait = bubble('model', '자료를 찾아보는 중…', 'cb-wait');
-    let answer = null, error = null;
+    // 서버가 응답하지 않으면 TIMEOUT_MS 뒤에 요청을 끊는다
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
     try {
-      const res = await fetch(ENDPOINT, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', apikey: API_KEY },
-        body: JSON.stringify({ question, history: log.slice(-6) }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data.answer) answer = data.answer; else error = data.error || `오류가 났어요 (${res.status}).`;
-    } catch (e) {
-      error = '인터넷 연결을 확인해 주세요.';
+      let answer = null, error = null;
+      try {
+        const res = await fetch(ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', apikey: API_KEY },
+          body: JSON.stringify({ question, history: log.slice(-6) }),
+          signal: ctrl.signal,
+        });
+        // 본문을 읽다가 시간이 초과된 경우는 삼키지 않고 아래 catch로 넘겨 '응답이 늦어요'로 안내한다
+        const data = await res.json().catch((e) => { if (e.name === 'AbortError') throw e; return {}; });
+        if (res.ok && data.answer) answer = data.answer; else error = data.error || `오류가 났어요 (${res.status}).`;
+      } catch (e) {
+        error = e.name === 'AbortError'
+          ? '응답이 늦어요. 잠시 뒤에 다시 물어봐 주세요.'
+          : '인터넷 연결을 확인해 주세요.';
+      }
+      wait.remove();
+      if (answer) {
+        bubble('model', answer);
+        log.push({ role: 'user', text: question }, { role: 'model', text: answer });
+        save();
+      } else {
+        bubble('model', error, 'cb-err');
+      }
+    } finally {
+      // 위에서 어떤 오류가 나도 입력창이 잠긴 채 남지 않게 항상 풀어 준다
+      clearTimeout(timer);
+      wait.remove(); // 예외로 위의 wait.remove()를 건너뛴 경우를 위한 안전장치 (이미 지웠으면 아무 일 없음)
+      busy = false; $send.disabled = false; $q.focus();
     }
-    wait.remove();
-    if (answer) {
-      bubble('model', answer);
-      log.push({ role: 'user', text: question }, { role: 'model', text: answer });
-      save();
-    } else {
-      bubble('model', error, 'cb-err');
-    }
-    busy = false; $send.disabled = false; $q.focus();
   }
 
   function toggle(open) {
