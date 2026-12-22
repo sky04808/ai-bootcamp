@@ -3,6 +3,8 @@ name: it-news-report
 description: 오늘의 IT 뉴스를 웹에서 찾아 보고서로 정리하고 텔레그램으로 보낸다
 disable-model-invocation: true
 ---
+경로는 모두 저장소 루트(`C:\vibe`) 기준이다. 현재 폴더가 다르면 `git rev-parse --show-toplevel` 로 루트를 찾아 그 기준으로 실행한다.
+
 오늘 날짜 기준 IT 뉴스 보고서를 만들어 텔레그램으로 보낸다.
 $ARGUMENTS 가 있으면 그 주제(예: AI, 반도체, 보안)에 집중하고, 없으면 IT 전반을 다룬다.
 
