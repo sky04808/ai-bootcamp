@@ -77,8 +77,10 @@
   async function ask(question) {
     question = question.trim();
     if (!question || busy) return;
+    // 지난번에 실패한 질문과 그 오류 안내는 지운다 (다시 보냈을 때 같은 질문이 두 번 보이지 않게)
+    $log.querySelectorAll('.cb-failed, .cb-err').forEach((n) => n.remove());
     busy = true; $send.disabled = true; $ex.hidden = true; $q.value = '';
-    bubble('user', question);
+    const mine = bubble('user', question);
     const wait = bubble('model', '자료를 찾아보는 중…', 'cb-wait');
     // 서버가 응답하지 않으면 TIMEOUT_MS 뒤에 요청을 끊는다
     const ctrl = new AbortController();
@@ -109,6 +111,11 @@
         save();
       } else {
         bubble('model', error, 'cb-err');
+        // 대화 기록에 저장되지 않은 질문이라 흐리게 '전송 실패'로 표시한다
+        mine.classList.add('cb-failed');
+        mine.title = '전송 실패';
+        // 아직 성공한 대화가 없으면 예시 질문 버튼을 다시 보여 준다
+        if (!log.length) $ex.hidden = false;
         // 실패하면 보냈던 질문을 입력창에 되돌려 바로 다시 보낼 수 있게 한다
         // (기다리는 동안 새로 입력한 글이 있으면 그 글을 지우지 않는다)
         if (!$q.value.trim()) $q.value = question;
