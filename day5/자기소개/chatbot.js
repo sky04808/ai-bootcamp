@@ -66,6 +66,14 @@
   }
   EXAMPLES.forEach((q) => { const b = el('button', '', q); b.type = 'button'; b.onclick = () => ask(q); $ex.append(b); });
 
+  // 서버가 안내 문구 없이 실패했을 때 상태 코드별로 방문자에게 보여 줄 말
+  const GENERIC_ERROR = '답변을 만들지 못했어요. 잠시 뒤에 다시 시도해 주세요.';
+  function statusMessage(status) {
+    if (status === 401 || status === 403) return '지금은 챗봇을 쓸 수 없어요. 잠시 뒤에 다시 와 주세요.';
+    if (status === 429) return '질문이 많아 잠시 쉬는 중이에요. 1분 뒤에 다시 물어봐 주세요.';
+    return GENERIC_ERROR;
+  }
+
   async function ask(question) {
     question = question.trim();
     if (!question || busy) return;
@@ -85,12 +93,14 @@
           signal: ctrl.signal,
         });
         // 본문을 읽다가 시간이 초과된 경우는 삼키지 않고 아래 catch로 넘겨 '응답이 늦어요'로 안내한다
-        const data = await res.json().catch((e) => { if (e.name === 'AbortError') throw e; return {}; });
-        if (res.ok && data.answer) answer = data.answer; else error = data.error || `오류가 났어요 (${res.status}).`;
+        const data = (await res.json().catch((e) => { if (e.name === 'AbortError') throw e; return {}; })) || {};
+        if (res.ok && typeof data.answer === 'string' && data.answer) answer = data.answer;
+        // 우리 서버(ask-profile)는 {error: '안내 문구'}로 답한다. 그 문구가 없으면(게이트웨이 거부, 서버 고장) 상태 코드로 안내를 고른다
+        else error = typeof data.error === 'string' && data.error ? data.error : statusMessage(res.status);
       } catch (e) {
-        error = e.name === 'AbortError'
-          ? '응답이 늦어요. 잠시 뒤에 다시 물어봐 주세요.'
-          : '인터넷 연결을 확인해 주세요.';
+        if (e.name === 'AbortError') error = '응답이 늦어요. 잠시 뒤에 다시 물어봐 주세요.';
+        else if (e instanceof TypeError) error = '인터넷 연결을 확인해 주세요.'; // fetch는 연결 실패를 TypeError로 알린다
+        else { console.error(e); error = GENERIC_ERROR; }
       }
       wait.remove();
       if (answer) {
