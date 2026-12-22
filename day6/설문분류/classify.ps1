@@ -28,13 +28,22 @@ $allowed = @("긍정", "부정", "기타")
 $files = Get-ChildItem -Path $InputDir -Filter *.txt | Sort-Object Name
 if ($Limit -gt 0) { $files = $files | Select-Object -First $Limit }
 
+# 엑셀은 = + - @ (와 탭·줄바꿈)으로 시작하는 칸을 수식으로 실행하므로, 그런 값 앞에 ' 를 붙여 글자로 남긴다
+function Protect-Cell([string]$s) {
+    if ($s -match '^[=+\-@\t\r]') { return "'" + $s }
+    return $s
+}
+
 $rows = @()
 $i = 0
 foreach ($f in $files) {
     $i++
-    $text = (Get-Content $f.FullName -Raw -Encoding UTF8).Trim()
+    $text = ""
     $label = "실패"; $summary = ""
     try {
+        # 빈 파일이면 Get-Content 가 $null 을 주므로 문자열로 바꾼 뒤 다듬는다
+        $text = "$(Get-Content $f.FullName -Raw -Encoding UTF8)".Trim()
+        if (-not $text) { $label = "기타"; $summary = "(빈 응답)"; throw [System.OperationCanceledException]::new() }
         $out = $text | claude -p $prompt "--tools=" 2>$null
         if ($LASTEXITCODE -ne 0) { throw "claude 종료 코드 $LASTEXITCODE" }
         $line = ($out | Where-Object { $_ -match '\|' } | Select-Object -First 1)
@@ -43,11 +52,13 @@ foreach ($f in $files) {
         $label = $parts[0].Trim()
         $summary = $parts[1].Trim()
         if ($allowed -notcontains $label) { $summary = "[확인 필요: 분류값 '$label'] $summary"; $label = "확인필요" }
+    } catch [System.OperationCanceledException] {
+        # 빈 응답: claude 를 부르지 않고 넘어감
     } catch {
         $summary = "오류: $($_.Exception.Message)"
     }
     Write-Host ("[{0}/{1}] {2} -> {3}" -f $i, $files.Count, $f.Name, $label)
-    $rows += [pscustomobject]@{ 파일 = $f.Name; 분류 = $label; 요약 = $summary; 원문 = $text }
+    $rows += [pscustomobject]@{ 파일 = $f.Name; 분류 = $label; 요약 = (Protect-Cell $summary); 원문 = (Protect-Cell $text) }
 }
 
 # 엑셀에서 한글이 깨지지 않게 BOM 이 있는 UTF-8 로 저장
