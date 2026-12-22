@@ -9,8 +9,29 @@
 | [day3](day3/) | 3일차 (12/17): 파일 정리, 신청서 취합, 수료증 일괄 생성, PDF 처리, 업무 자동화 메뉴 (`day3/README.md` 참고) |
 | [day4](day4/) | 4일차 (12/18): 학사공지 수집, 주간 리포트(차트·검색·인쇄용 디자인), Discord 초안 알림과 승인 후 공유, 실패 알림, Playwright MCP, 미니페이지 HTML·CSS·JavaScript (`day4/README.md` 참고) |
 | [day5](day5/) | 5일차 (12/21): [자기소개](day5/자기소개/)에 RAG 챗봇 추가. 오른쪽 아래 '물어보기'로 방문자가 로그인 없이 질문하면, Supabase Edge Function(`ask-profile`)이 자기소개 자료를 Gemini 임베딩으로 찾아 그 내용만 근거로 답함. 질문 길이·하루 횟수 제한. DB 실습용이라 지금은 서버 함수를 비공개로 막아 둠 / [DB](day5/DB/): Supabase 테이블·로그인·RLS로 담당자별 규정 조회·수정, 규정 임베딩과 회사규정 챗봇 (`day5/DB/README.md` 참고) |
+| [day6](day6/) | 6일차 (12/22): Claude Code 자동화 세트 (아래 '자동화 도구' 참고). [IT 뉴스 브리핑](day6/it_news/) 텔레그램 전송, [설문 분류](day6/설문분류/) (`claude -p`로 응답 30개를 긍정·부정·기타로 분류해 CSV로 모으기), 연습 4: 5일차 챗봇 피드백을 이슈(#1, #2)로 등록 → 브랜치에서 #1 수정 → PR #3 리뷰 후 병합 |
 
 ## 공통 규칙
 - 이름·연락처가 들어 있는 명단, 발급대장, 결과물(`output/`)은 올리지 않습니다 (`.gitignore`).
 - 웹훅 주소 같은 비밀 정보(`.env`), 강의 배포 자료, KRX에서 받은 원본 CSV와 학교 공지 첨부 원본은 올리지 않습니다.
 - Gemini API 키와 Supabase service_role 키는 Supabase 서버의 비밀값으로만 두고 올리지 않습니다. 페이지에 들어 있는 Supabase publishable 키는 원래 공개용입니다.
+
+## 자동화 도구 (6일차)
+
+Claude Code에서 반복 작업을 줄이려고 만든 도구 모음입니다. 설정은 모두 `.claude/` 아래에 있습니다.
+
+| 이름 | 종류 | 하는 일 | 쓰는 법 |
+|---|---|---|---|
+| `tidy-commit` | Skill (커맨드) | 변경 확인 → 비밀값 걸러내기 → 커밋 계획 제안 → 승인 후 커밋 (push 안 함) | `/tidy-commit` |
+| `weekly-report` | Skill (커맨드) | 4일차 주간 리포트를 만들고 핵심 숫자 3개를 원본 CSV와 대조해 검증 | `/weekly-report 2026-12-14` |
+| `it-news-report` | Skill (커맨드) | 오늘의 IT 뉴스를 찾아 보고서로 정리하고 텔레그램으로 전송 | `/it-news-report [주제]` |
+| `report-style` | Skill (자동) | 보고서 문체·검증 규칙 (결론 먼저, 숫자는 단위와 함께, '급증'은 20% 이상일 때만) | 보고서를 쓸 때 자동 적용 |
+| `code-reviewer` | Subagent | 읽기 전용(Read·Glob·Grep) 코드 리뷰. 문제를 우선순위로 최대 5개 보고 | "code-reviewer로 ○○ 검토해줘" |
+| `tester` | Subagent | 기능을 실행해 통과/실패 표로 보고. 파일 수정·외부 전송 금지 | "tester로 ○○ 확인해줘" |
+| 작업 완료 알림 | Hook | 응답이 끝나거나 승인이 필요할 때 Windows 알림 (`.claude/settings.json`, `.claude/hooks/notify.ps1`) | 자동 |
+| 설문 분류 | 헤드리스 (`claude -p`) | 응답 파일을 하나씩 분류·요약해 `결과.csv`로 모으기 (도구 없이 실행) | `day6/설문분류/README.md` 참고 |
+| 이슈 → PR | GitHub 연동 | 할 일은 이슈로, 수정은 브랜치에서, 합치기는 PR로. 병합 전에 code-reviewer 리뷰, 병합은 사람이 | 이슈 #1 → PR #3 |
+
+- 부작용이 있는 커맨드(커밋, 파일 생성, 메시지 전송)는 `disable-model-invocation: true`로 직접 부를 때만 실행됩니다.
+- 텔레그램 봇 토큰은 `.claude/skills/it-news-report/.env`에만 두고 올리지 않습니다.
+- (선택) GitHub Actions 연결: Skill·Subagent는 별도 비공개 저장소에도 모아 두었습니다. 그 저장소에서는 `main`에 push하면 Claude가 Skill·Subagent를 자동 검토하고, 이슈에 `@claude`로 일을 맡기거나 이슈 양식으로 카드뉴스를 주문하면 Actions가 만들어 PR로 올립니다.
