@@ -77,7 +77,8 @@
   async function ask(question) {
     question = question.trim();
     if (!question || busy) return;
-    // 지난번에 실패한 질문과 그 오류 안내는 지운다 (다시 보냈을 때 같은 질문이 두 번 보이지 않게)
+    // 지난번에 실패한 질문과 그 오류 안내는 지운다 (다시 보냈을 때 같은 질문이 두 번 보이지 않게).
+    // 다른 질문을 보내도 지운다: 실패한 질문은 대화 기록(log)에 없으므로 화면도 기록과 맞춘다
     $log.querySelectorAll('.cb-failed, .cb-err').forEach((n) => n.remove());
     busy = true; $send.disabled = true; $ex.hidden = true; $q.value = '';
     const mine = bubble('user', question);
@@ -111,9 +112,8 @@
         save();
       } else {
         bubble('model', error, 'cb-err');
-        // 대화 기록에 저장되지 않은 질문이라 흐리게 '전송 실패'로 표시한다
+        // 대화 기록에 저장되지 않은 질문이라 점선 말풍선과 '전송 실패'로 표시한다
         mine.classList.add('cb-failed');
-        mine.title = '전송 실패';
         // 아직 성공한 대화가 없으면 예시 질문 버튼을 다시 보여 준다
         if (!log.length) $ex.hidden = false;
         // 실패하면 보냈던 질문을 입력창에 되돌려 바로 다시 보낼 수 있게 한다

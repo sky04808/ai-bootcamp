@@ -85,8 +85,9 @@ footer.foot a{color:var(--yolk);font-weight:700}
 .cb-user{align-self:flex-end;background:#9a6b43;color:#fffaf2;border-bottom-right-radius:4px}
 .cb-wait{color:var(--sub)}
 .cb-err{border-color:var(--bad);color:var(--bad)}
-.cb-failed{opacity:.55}
-.cb-failed::after{content:" · 전송 실패";font-size:12px}
+/* 전송 실패한 질문: 흐리게(opacity) 하면 글자 대비가 4.5:1 아래로 떨어져서, 바탕을 카드색·점선 테두리로 바꿔 구분한다 */
+.cb-user.cb-failed{background:var(--card);color:var(--text);border:1px dashed #9a6b43}
+.cb-failed::after{content:" · 전송 실패";font-size:12px;color:var(--sub)}
 .cb-ex{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 0;background:var(--bg)}
 .cb-ex[hidden]{display:none}
 .cb-ex button{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:20px;padding:5px 11px;font:inherit;font-size:13px;cursor:pointer}
