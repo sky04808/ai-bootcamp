@@ -99,6 +99,9 @@
         save();
       } else {
         bubble('model', error, 'cb-err');
+        // 실패하면 보냈던 질문을 입력창에 되돌려 바로 다시 보낼 수 있게 한다
+        // (기다리는 동안 새로 입력한 글이 있으면 그 글을 지우지 않는다)
+        if (!$q.value.trim()) $q.value = question;
       }
     } finally {
       // 위에서 어떤 오류가 나도 입력창이 잠긴 채 남지 않게 항상 풀어 준다
