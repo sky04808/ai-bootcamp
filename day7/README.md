@@ -2,7 +2,7 @@
 
 | 연습 | 결과물 |
 |---|---|
-| 1. AI 추천과 도구 활용 | [deadline-app/](deadline-app/): 마감 관리 웹앱 + 서버리스 함수. AI(Gemini)가 `get_deadlines`, `mark_priority` 도구로 먼저 할 일 3개를 추천 |
+| 1. AI 추천과 도구 활용 | [deadline-app/](deadline-app/): 마감 관리 웹앱 + 서버리스 함수. AI(Gemini)가 `get_deadlines`, `mark_priority` 도구로 먼저 할 일 3개를 추천. [배포된 앱](https://deadline-app-six.vercel.app) |
 | 2. 테스트와 버그 수정 | [deadline-app/tests/](deadline-app/tests/): `node --test`로 30개. 테스트와 리뷰로 찾은 버그 3개 수정 |
 | 3. 보안 점검 | [보안점검.md](보안점검.md), [`/security-check`](../.claude/skills/security-check/SKILL.md) 커맨드 |
 
