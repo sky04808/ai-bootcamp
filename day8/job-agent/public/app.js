@@ -40,10 +40,12 @@ function notify(message = '') {
 async function busy(button, text, work) {
   const label = button.textContent;
   button.disabled = true;
+  button.ariaBusy = 'true';
   button.textContent = text;
   notify();
   try { await work(); } catch (error) { notify(error.message); }
   button.disabled = false;
+  button.ariaBusy = null;
   button.textContent = label;
 }
 
@@ -136,10 +138,11 @@ function showCards(data) {
       message.textContent = '지금 등록된 카드를 이 내용으로 바꿉니다. 바꾸려면 한 번 더 누르세요. 예전 카드는 cache/backup에 남깁니다.';
       return;
     }
-    $('cards').replaceChildren(el('p', { textContent: `저장했습니다: experience/${saved}. 위의 등록된 내 프로젝트에 들어갔고, 다음 분석부터 씁니다.` }));
+    $('cards').replaceChildren(el('p', { textContent: `저장했습니다: experience/${saved}. '등록된 내 프로젝트'에 들어갔고, 다음 분석부터 씁니다.` }));
     await loadInfo();
   });
   $('cards').replaceChildren(
+    el('h2', { textContent: '경험 카드 초안' }),
     el('p', {}, el('a', { href: data.url, target: '_blank', rel: 'noopener', textContent: data.url }), data.cached ? ' (저장된 결과)' : '',
       data.cut ? ' README가 길어 앞부분만 읽었습니다.' : ''),
     data.files.length > 0 ? el('details', { className: 'kind' }, el('summary', { textContent: `함께 읽은 코드 ${data.files.length}개` }),
@@ -148,6 +151,7 @@ function showCards(data) {
     el('div', { className: 'actions' }, saveButton, message));
   $('cards').hidden = false;
   $('cards').querySelectorAll('textarea').forEach(fit);
+  $('cards').scrollIntoView({ behavior: 'smooth' });
 }
 
 $('import').onsubmit = (event) => {
@@ -271,7 +275,7 @@ function showMissing() {
 
 /** weak: 조건을 직접 채우지는 못하는 관련 경험 */
 const evidenceView = (e, weak = false) => {
-  const line = el('p', { className: weak ? 'evidence weak' : 'evidence' }, `${weak ? '관련 경험 ' : ''}${e.card} ${e.project}: “${e.quote}” `);
+  const line = el('p', { className: weak ? 'evidence weak' : 'evidence' }, `${weak ? '관련 경험 ' : ''}${e.card} ${e.project} `, el('mark', { textContent: e.quote }), ' ');
   if (e.source?.startsWith('https://github.com/')) line.append(el('a', { href: e.source, target: '_blank', rel: 'noopener', textContent: 'GitHub 보기' }));
   return line;
 };
@@ -309,11 +313,20 @@ function requirementView(result, r, index) {
       r.status === '확인 필요' || r.answered ? answerView(result, r, index) : null));
 }
 
+/** 조건 하나를 칸 하나로 보여 준다. 개수는 옆에 글로도 있어 화면 낭독기에서는 건너뛴다 */
+const stripView = (requirements) => {
+  const strip = el('span', { className: 'strip' }, ...requirements.map((r) =>
+    el('i', { className: `${TONE[r.status]}${r.kind === '필수' ? '' : ' extra'}`, title: `${r.kind} · ${r.status}: ${r.requirement}` })));
+  strip.setAttribute('aria-hidden', 'true');
+  return strip;
+};
+
 /** 조건 목록. 펼친 상태를 기억해, 답을 눌러 다시 그려도 접히지 않게 한다 */
 function detailsView(result) {
   const count = (status) => result.requirements.filter((r) => r.status === status).length;
   const box = el('details', { open: result.open ?? false },
-    el('summary', { textContent: `조건 ${result.requirements.length}개: 충족 ${count('충족')}, 확인 필요 ${count('확인 필요')}, 부족 ${count('부족')}` }),
+    el('summary', {}, stripView(result.requirements),
+      el('span', { textContent: `조건 ${result.requirements.length}개: 충족 ${count('충족')}, 확인 필요 ${count('확인 필요')}, 부족 ${count('부족')}` })),
     ...result.requirements.map((r, i) => requirementView(result, r, i)));
   box.ontoggle = () => { result.open = box.open; };
   return box;
