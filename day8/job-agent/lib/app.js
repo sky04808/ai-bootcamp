@@ -6,7 +6,7 @@ import { judgePosting } from './agent.js';
 import { classify } from './judge.js';
 import { MAX_IMAGES, readCapture, readImage } from './capture.js';
 import { LinkError, readLink } from './link.js';
-import { listProjects, turnOff, turnOn } from './projects.js';
+import { deleteOff, listProjects, turnOff, turnOn } from './projects.js';
 import { parseRepo, readRepo } from './github.js';
 import { draftCards, findPlace, saveCards, toMarkdown } from './import.js';
 import { DEFAULT_QUESTION, checkSentence, countMarks, draftToText, findMissingTech, saveDraft, writeDraft } from './draft.js';
@@ -94,6 +94,14 @@ export function createApp({ root, call, fetchFn, fetchPage, dataRoot = root, exp
       const moved = on === true ? await turnOn(experience, file, { confirmed: confirmed === true }) : await turnOff(experience, file);
       if (!moved) throw new UserError('프로젝트를 찾을 수 없습니다. 화면을 새로고침해 주세요.', 404);
       return moved;
+    },
+
+    // 되돌릴 수 없으므로 빼 둔 프로젝트만, 확인받은 뒤 지운다
+    async 'POST /api/project/delete'({ file, confirmed }) {
+      if (confirmed !== true) throw new UserError('지우려면 확인이 필요합니다.');
+      const deleted = await deleteOff(experience, file);
+      if (!deleted) throw new UserError('빼 둔 프로젝트를 찾을 수 없습니다. 화면을 새로고침해 주세요.', 404);
+      return deleted;
     },
 
     // GitHub README로 카드 초안을 만든다. 아직 저장하지 않는다

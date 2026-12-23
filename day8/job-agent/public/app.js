@@ -66,12 +66,29 @@ function projectView(project, on) {
     if (results.length > 0) notify('프로젝트가 바뀌었습니다. 아래 결과는 바꾸기 전의 것이니 다시 분석하세요.');
     else $('projects-title').focus();
   });
+  const remove = on ? null : el('button', { type: 'button', className: 'small danger', textContent: '완전히 지우기' });
+  remove?.setAttribute('aria-label', `${project.name} 완전히 지우기`);
+  let sure = false;
+  if (remove) remove.onclick = async () => {
+    if (!sure) {
+      sure = true;
+      remove.textContent = '정말 지우기';
+      remove.setAttribute('aria-label', `${project.name} 정말 지우기`);
+      warning.textContent = `${project.file} 파일을 지웁니다. 되돌릴 수 없습니다. 지우려면 한 번 더 누르세요.`;
+      return;
+    }
+    await busy(remove, '지우는 중…', async () => {
+      await request('/api/project/delete', { file: project.file, confirmed: true });
+      await loadInfo();
+      $('projects-title').focus();
+    });
+  };
   return el('li', {},
     el('details', {},
       el('summary', {}, el('strong', { textContent: project.name }), el('span', { className: 'kind', textContent: ` 경험 ${count}개 · ${project.state || '상태 없음'}${project.approved ? '' : ' (분석에 쓰지 않음)'}${on ? '' : ` · ${project.file}`}` })),
       ...project.cards.map((card) => el('div', { className: 'item' }, ...card.text.split('\n').map((text, i) =>
         (i === 0 ? el('strong', { textContent: card.id.endsWith('0') ? text : `${card.id}. ${text}` }) : el('p', { textContent: text })))))),
-    button, warning);
+    button, remove, warning);
 }
 
 // GitHub README로 카드 만들기

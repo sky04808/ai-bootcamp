@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadExperiences } from '../lib/experience.js';
-import { listProjects, turnOff, turnOn } from '../lib/projects.js';
+import { deleteOff, listProjects, turnOff, turnOn } from '../lib/projects.js';
 
 const card = (name, letter, repo) => `# ${name}\n- 상태: 승인 2026-12-23\n- 출처: https://github.com/me/${repo}\n- 형태: 개인\n- 내 역할: 전체\n- 기술: JS\n\n## ${letter}1. 만들기\n- 한 일: 만듦\n`;
 async function folderWith(files) {
@@ -26,6 +26,14 @@ test('빼면 분석에서 빠지고, 다시 넣으면 내용이 그대로다', a
   await turnOn(folder, 'a.md');
   assert.deepEqual(await names(folder), [['a.md', 'b.md'], []]);
   assert.equal(await readFile(new URL('a.md', folder), 'utf8'), before);
+});
+
+test('빼 둔 프로젝트만 지운다', async () => {
+  const folder = await folderWith({ 'a.md': card('가', 'A', 'a'), 'b.md': card('나', 'B', 'b') });
+  for (const bad of ['a.md', '../a.md', null]) assert.equal(await deleteOff(folder, bad), null);
+  await turnOff(folder, 'a.md');
+  assert.deepEqual(await deleteOff(folder, 'a.md'), { file: 'a.md' });
+  assert.deepEqual(await names(folder), [['b.md'], []]);
 });
 
 test('목록에 없는 파일은 옮기지 않는다', async () => {

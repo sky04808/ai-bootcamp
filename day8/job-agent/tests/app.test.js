@@ -2,7 +2,7 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request as httpRequest } from 'node:http';
-import { mkdtemp, readdir } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -14,6 +14,16 @@ const judged = [
   { requirement: '졸업자', kind: '필수', personal: true, reason: '', parts: [{ need: '졸업', tech: false, match: '없음', evidence: [] }] },
 ];
 const sentence = { text: 'pytest 테스트 함수를 157개 작성했습니다.', kind: '경험', evidence: [{ card: 'C4', quote: '테스트 함수 157개' }] };
+// 화면에서 프로젝트를 빼거나 지워도 테스트가 흔들리지 않게 시험용 카드를 쓴다
+const card = `# 앱
+- 상태: 승인 2026-12-23
+- 출처: https://github.com/me/app
+- 형태: 개인
+- 내 역할: 전체
+- 기술: Python, pytest
+
+${[1, 2, 3, 4].map((n) => `## C${n}. 일 ${n}\n- 한 일: ${n === 4 ? 'pytest로 테스트 함수 157개를 작성함' : '만듦'}`).join('\n\n')}
+`;
 let calls = 0;
 const call = async ({ schema }) => {
   calls += 1;
@@ -23,7 +33,10 @@ let server, base, dataRoot;
 
 before(async () => {
   dataRoot = pathToFileURL(`${await mkdtemp(join(tmpdir(), 'job-'))}/`);
-  server = createServer(createApp({ root: new URL('../', import.meta.url), dataRoot, call }));
+  const experience = new URL('experience/', dataRoot);
+  await mkdir(experience);
+  await writeFile(new URL('app.md', experience), card);
+  server = createServer(createApp({ root: new URL('../', import.meta.url), dataRoot, experience, call }));
   await new Promise((done) => { server.listen(0, '127.0.0.1', done); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
