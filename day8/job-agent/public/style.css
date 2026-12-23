@@ -85,7 +85,7 @@ textarea, input[type=text] { width: 100%; font: inherit; color: inherit; border:
 .kind { color: var(--muted); font-size: 14px; }
 .evidence { padding: 4px 10px; border-left: 3px solid var(--ok); color: var(--muted); font-size: 14px; }
 .evidence.weak { border-color: var(--line); }
-.evidence a { color: var(--accent); }
+.evidence a, .cards a { color: var(--accent); }
 .answer { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 14px; }
 .answer button[aria-pressed="true"] { background: var(--walnut); color: #fff; }
 
