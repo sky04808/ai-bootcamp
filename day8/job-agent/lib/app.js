@@ -6,6 +6,7 @@ import { judgePosting } from './agent.js';
 import { classify } from './judge.js';
 import { MAX_IMAGES, readCapture, readImage } from './capture.js';
 import { LinkError, readLink } from './link.js';
+import { MAX_QUESTION, answerQuestion } from './chat.js';
 import { deleteOff, listProjects, turnOff, turnOn } from './projects.js';
 import { parseRepo, readRepo } from './github.js';
 import { draftCards, findPlace, saveCards, toMarkdown } from './import.js';
@@ -53,7 +54,7 @@ export function createApp({ root, call, fetchFn, fetchPage, dataRoot = root, exp
 
   // 판단 규칙이 바뀌면 예전 결과를 쓰지 않도록 코드 내용도 열쇠에 넣는다
   const readRules = (...names) => Promise.all(names.map((name) => readFile(at(`lib/${name}.js`), 'utf8')));
-  const rules = { judge: readRules('agent', 'judge'), draft: readRules('draft', 'judge'), import: readRules('import'), capture: readRules('capture') };
+  const rules = { judge: readRules('agent', 'judge'), draft: readRules('draft', 'judge'), import: readRules('import'), capture: readRules('capture'), chat: readRules('chat', 'judge') };
 
   async function cached(kind, input, fresh, make) {
     const key = createHash('sha256').update(JSON.stringify([kind, input, await rules[kind]])).digest('hex').slice(0, 32);
@@ -192,6 +193,22 @@ export function createApp({ root, call, fetchFn, fetchPage, dataRoot = root, exp
       const draft = await cached('draft', [posting, cards, requirements], fresh === true, () =>
         writeDraft({ posting, requirements, cards, call, signal: AbortSignal.timeout(180000) }));
       return { paragraphs: draft.paragraphs, cached: draft.cached };
+    },
+
+    // 분석 결과를 보고 묻는 말에 답한다. 판단은 서버가 기억하는 것을 쓰고 바꾸지 않는다
+    async 'POST /api/chat'({ ids, question, history }) {
+      const asked = typeof question === 'string' ? question.trim() : '';
+      if (!asked) throw new UserError('질문을 적어 주세요.');
+      if (asked.length > MAX_QUESTION) throw new UserError(`질문은 ${MAX_QUESTION}자까지 쓸 수 있습니다.`);
+      if (!Array.isArray(ids) || ids.length === 0 || ids.length > 5) throw new UserError('먼저 공고를 분석해 주세요.');
+      const picked = ids.map(findJob);
+      const cards = [...new Map(picked.flatMap((job) => job.cards).map((c) => [c.id, c])).values()];
+      const past = (Array.isArray(history) ? history : []).slice(-6)
+        .map((h) => ({ question: String(h?.question ?? '').slice(0, MAX_QUESTION), answer: String(h?.answer ?? '').slice(0, 2000) }));
+      const seen = picked.map(({ title, complete, requirements }) => ({ title, complete, requirements }));
+      const { points } = await cached('chat', [asked, past, seen, cards], false, () =>
+        answerQuestion({ question: asked, history: past, jobs: seen, cards, call, signal: AbortSignal.timeout(120000) }));
+      return { points };
     },
 
     async 'POST /api/check'({ id, sentence }) {

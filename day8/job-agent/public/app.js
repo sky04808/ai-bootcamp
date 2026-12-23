@@ -233,6 +233,7 @@ async function judgeAll() {
   if (texts.length === 0) throw new Error('공고 내용을 넣어 주세요.');
   if ($('projects').children.length === 0) throw new Error('등록된 내 프로젝트가 없습니다. 먼저 프로젝트를 추가하세요.');
   results = [];
+  resetChat();
   $('draft').hidden = true;
   const failed = [];
   await Promise.all(texts.map(async (posting) => {
@@ -276,6 +277,7 @@ function answerView(result, r, index) {
   const send = (has) => async () => {
     try {
       Object.assign(result, await request('/api/answer', { id: result.id, index, has }));
+      markOldChat();
       showResults();
     } catch (error) { notify(error.message); }
   };
@@ -322,6 +324,7 @@ function showResults() {
     const again = el('button', { type: 'button', textContent: '다시 분석' });
     again.onclick = () => busy(again, '분석 중…', async () => {
       Object.assign(result, await request('/api/judge', { title: result.title, posting: result.posting, fresh: true }));
+      markOldChat();
       showResults();
     });
     const write = el('button', { type: 'button', className: 'primary', textContent: '초안 만들기', disabled: !result.complete });
@@ -334,6 +337,55 @@ function showResults() {
       detailsView(result));
   }));
 }
+
+// 결과에 대해 물어보기
+const EXAMPLES = ['어디부터 지원하는 게 좋아?', '가장 먼저 채워야 할 부족한 점은?', '내 경험 중 무엇을 강조하면 좋아?'];
+let history = []; // 다음 질문에 이어서 보낼 대화
+
+function resetChat() {
+  history = [];
+  $('talk').replaceChildren();
+  $('examples').hidden = false;
+}
+
+/** 판단이 바뀌면 앞의 답이 맞지 않을 수 있어, 표시를 남기고 대화를 새로 시작한다 */
+function markOldChat() {
+  if (history.length === 0) return;
+  history = [];
+  $('talk').append(el('p', { className: 'hint', textContent: '여기까지는 판단이 바뀌기 전의 답입니다. 다시 물어보세요.' }));
+}
+
+function pointView({ text, conditions, evidence }) {
+  const count = conditions.length + evidence.length;
+  return el('div', { className: 'point' }, el('p', { textContent: text }),
+    count === 0 ? el('p', { className: 'kind', textContent: '확인된 근거 없음: AI의 의견이나 안내입니다.' })
+      : el('details', {}, el('summary', { textContent: `근거 ${count}개` }),
+        ...conditions.map((c) => el('p', { className: 'source' }, el('span', { className: `tag ${TONE[c.status]}`, textContent: c.status }), ` ${c.requirement} (${c.title})`)),
+        ...evidence.map((e) => evidenceView(e))));
+}
+
+const ask = (question) => busy($('ask'), '답하는 중…', async () => {
+  if (!question.trim()) throw new Error('질문을 적어 주세요.');
+  const mine = el('p', { className: 'mine', textContent: question });
+  $('talk').append(mine);
+  $('examples').hidden = true;
+  const ids = results.map((r) => r.id);
+  try {
+    const { points } = await request('/api/chat', { ids, question, history });
+    if (!mine.isConnected) return; // 그사이 공고를 새로 분석했다
+    mine.after(el('div', { className: 'reply' }, ...points.map(pointView)));
+    history.push({ question, answer: points.map((p) => p.text).join(' ') });
+    $('question').value = '';
+  } catch (error) {
+    mine.remove();
+    $('question').value = question; // 다시 보낼 수 있게 남긴다
+    $('examples').hidden = $('talk').children.length > 0;
+    throw error;
+  }
+});
+
+$('examples').append(...EXAMPLES.map((text) => el('button', { type: 'button', className: 'small', textContent: text, onclick: () => { if (!$('ask').disabled) ask(text); } })));
+$('chat').onsubmit = (event) => { event.preventDefault(); if (!$('ask').disabled) ask($('question').value); };
 
 // 초안 고치기와 승인
 async function openDraft(result) {
