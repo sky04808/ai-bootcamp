@@ -7,6 +7,7 @@ target="${1:-.}"
 
 pattern='sk-ant-[A-Za-z0-9_-]{10,}'                                   # Claude API 키
 pattern+='|AIza[0-9A-Za-z_-]{30,}'                                    # Google(Gemini) API 키
+pattern+='|AQ\.[A-Za-z0-9_-]{30,}'                                    # Google(Gemini) API 키 (새 형식)
 pattern+='|sb_secret_[A-Za-z0-9_-]{10,}'                              # Supabase 비밀 키
 pattern+='|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}'                 # JWT (예전 Supabase 키)
 pattern+='|discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]{20,}' # Discord 웹훅
