@@ -1,7 +1,7 @@
 // 분석 결과에 질문하기. 진짜 AI는 부르지 않는다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { answerQuestion, checkPoint, numberJobs } from '../lib/chat.js';
+import { answerQuestion, checkPoint, numberJobs, pickNext } from '../lib/chat.js';
 
 const cards = [{ id: 'C1', project: '앱', title: '배포', source: '', text: '배포\n한 일: 서버를 배포함' }];
 const jobs = [{
@@ -31,4 +31,11 @@ test('최근 대화만 보내고, 빈 답은 오류로 알린다', async () => {
   await answerQuestion({ question: '왜?', history, jobs, cards, call: async (input) => { prompt = input.prompt; return { output: { points: [{ text: '답', conditions: [], evidence: [] }] } }; } });
   assert.deepEqual([prompt.includes('질문1'), prompt.includes('질문2')], [false, true]);
   await assert.rejects(answerQuestion({ question: '왜?', jobs, cards, call: async () => ({ output: { points: [] } }) }), /비어/);
+});
+
+test('다음 질문은 이미 물은 것과 겹치지 않게 3개까지만 고른다', async () => {
+  assert.deepEqual(pickNext(['왜 부족해', ' 뭘 먼저  해? ', '뭘 먼저 해', '', null, '가'.repeat(61), '나?', '다?', '라?'], ['왜 부족해?']), ['뭘 먼저 해?', '나?', '다?']);
+  assert.deepEqual(pickNext(undefined, []), []);
+  const call = async () => ({ output: { points: [{ text: '답' }], next: ['처음?', '지금?', '다음?'] } });
+  assert.deepEqual((await answerQuestion({ question: '지금?', history: [{ question: '처음?', answer: '답' }], jobs, cards, call })).next, ['다음?']);
 });
