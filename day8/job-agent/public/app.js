@@ -144,7 +144,7 @@ function showCards(data) {
     el('p', {}, el('a', { href: data.url, target: '_blank', rel: 'noopener', textContent: data.url }), data.cached ? ' (저장된 결과)' : '',
       data.cut ? ' README가 길어 앞부분만 읽었습니다.' : ''),
     data.files.length > 0 ? el('details', { className: 'kind' }, el('summary', { textContent: `함께 읽은 코드 ${data.files.length}개` }),
-      ...data.files.map((f) => el('p', { textContent: `${f.path}${f.cut ? ' (앞부분만)' : ''}` }))) : null,
+      ...data.files.map((f) => el('p', { textContent: `${f.path}${f.cut ? ' (앞부분만)' : ''}` }))) : '',
     name.box, role.box, ...info.map(([, f]) => f.box), ...cards.map((c) => c.box),
     el('div', { className: 'actions' }, saveButton, message));
   $('cards').hidden = false;
