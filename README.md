@@ -10,6 +10,7 @@
 | [day4](day4/) | 4일차 (12/18): 학사공지 수집, 주간 리포트(차트·검색·인쇄용 디자인), Discord 초안 알림과 승인 후 공유, 실패 알림, Playwright MCP, 미니페이지 HTML·CSS·JavaScript (`day4/README.md` 참고) |
 | [day5](day5/) | 5일차 (12/21): [자기소개](day5/자기소개/)에 RAG 챗봇 추가. 오른쪽 아래 '물어보기'로 방문자가 로그인 없이 질문하면, Supabase Edge Function(`ask-profile`)이 자기소개 자료를 Gemini 임베딩으로 찾아 그 내용만 근거로 답함. 질문 길이·하루 횟수 제한. DB 실습용이라 지금은 서버 함수를 비공개로 막아 둠 / [DB](day5/DB/): Supabase 테이블·로그인·RLS로 담당자별 규정 조회·수정, 규정 임베딩과 회사규정 챗봇 (`day5/DB/README.md` 참고) |
 | [day6](day6/) | 6일차 (12/22): Claude Code 자동화 세트 (아래 '자동화 도구', `day6/README.md` 참고). [IT 뉴스 브리핑](day6/it_news/) 텔레그램 전송, [설문 분류](day6/설문분류/) (`claude -p`로 응답 30개를 긍정·부정·기타로 분류해 CSV로 모으기), 연습 4: 5일차 [자기소개 챗봇](day5/자기소개/) 피드백을 이슈로 등록하고 브랜치에서 고침 — #1 실패하면 질문을 입력창에 되돌림(PR #3), #2 서버가 막히거나 고장 나면 원인에 맞는 안내(PR #4). 둘 다 code-reviewer 리뷰 후 병합 ([재현·수정 캡처](day6/연습4/캡처/)) |
+| [day7](day7/) | 7일차 (12/23): [마감 관리](day7/deadline-app/) 앱에 Gemini API로 'AI 추천' 추가 (Vercel 서버리스 함수로 키 보호, 도구 연계), `node --test` 자동 테스트, [보안 점검](day7/보안점검.md) (`day7/README.md` 참고) |
 
 ## 공통 규칙
 - 이름·연락처가 들어 있는 명단, 발급대장, 결과물(`output/`)은 올리지 않습니다 (`.gitignore`).
@@ -25,6 +26,7 @@ Claude Code에서 반복 작업을 줄이려고 만든 도구 모음입니다. �
 | `tidy-commit` | Skill (커맨드) | 변경 확인 → 비밀값 걸러내기 → 커밋 계획 제안 → 승인 후 커밋 (push 안 함) | `/tidy-commit` |
 | `weekly-report` | Skill (커맨드) | 4일차 주간 리포트를 만들고 핵심 숫자 3개를 원본 CSV와 대조해 검증 | `/weekly-report 2026-12-14` |
 | `it-news-report` | Skill (커맨드) | 오늘의 IT 뉴스를 찾아 보고서로 정리하고 텔레그램으로 전송 | `/it-news-report [주제]` |
+| `security-check` | Skill (커맨드) | 코드와 Git 기록의 비밀값, 개인정보, 프롬프트 인젝션, 비용 제한을 점검해 위험도 표로 보고 (고치지 않음, 7일차) | `/security-check day7/deadline-app` |
 | `report-style` | Skill (자동) | 보고서 문체·검증 규칙 (결론 먼저, 숫자는 단위와 함께, '급증'은 20% 이상일 때만) | 보고서를 쓸 때 자동 적용 |
 | `code-reviewer` | Subagent | 읽기 전용(Read·Glob·Grep) 코드 리뷰. 문제를 우선순위로 최대 5개 보고 | "code-reviewer로 ○○ 검토해줘" |
 | `tester` | Subagent | 기능을 실행해 통과/실패 표로 보고. 파일 수정·외부 전송 금지 | "tester로 ○○ 확인해줘" |

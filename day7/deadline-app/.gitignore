@@ -1,0 +1,7 @@
+# API 키
+.env
+.env.*
+!.env.example
+# Vercel 연결 정보
+.vercel
+node_modules/

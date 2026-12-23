@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>마감 관리</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>마감 관리</h1>
+      <p id="summary"></p>
+    </header>
+
+    <section class="recommend" aria-labelledby="recommend-title">
+      <div>
+        <h2 id="recommend-title">오늘 뭐부터 할까?</h2>
+        <p class="hint">추천은 AI가 만듭니다. 틀릴 수 있으니 참고만 하고 직접 정하세요. 과목, 할 일, 날짜, 분량을 Google Gemini에 보내며 메모는 보내지 않습니다. 이름이나 연락처는 적지 마세요.</p>
+      </div>
+      <button id="recommend" type="button">AI 추천 받기</button>
+      <p id="status" role="status"></p>
+    </section>
+
+    <ul id="list" aria-label="마감 목록"></ul>
+    <p id="empty" hidden>남은 마감이 없습니다. 아래에서 추가해 보세요.</p>
+
+    <section aria-labelledby="add-title">
+      <h2 id="add-title">마감 추가</h2>
+      <form id="form">
+        <label>과목 <input name="subject" required maxlength="60"></label>
+        <label>할 일 <input name="title" required maxlength="60"></label>
+        <label>마감일 <input name="due" type="date" required max="9999-12-31"></label>
+        <label>분량
+          <select name="size"><option>작음</option><option selected>보통</option><option>큼</option></select>
+        </label>
+        <label class="wide">메모 (AI에 보내지 않음) <input name="memo" maxlength="200"></label>
+        <button type="submit">추가</button>
+      </form>
+    </section>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
