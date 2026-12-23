@@ -6,7 +6,7 @@ const LABEL = { ok: '근거 있음', check: '확인', red: '근거 없음', writ
 
 let samples = [];
 let results = [];
-let draft = null; // { id, paragraphs }
+let draft = null; // { id, paragraphs, basis, dirty, warned }
 
 /** 요소를 만든다. 글은 항상 글자 그대로 넣어 HTML로 실행되지 않게 한다 */
 function el(tag, props = {}, ...children) {
@@ -136,7 +136,7 @@ function showCards(data) {
       message.textContent = '지금 등록된 카드를 이 내용으로 바꿉니다. 바꾸려면 한 번 더 누르세요. 예전 카드는 cache/backup에 남깁니다.';
       return;
     }
-    $('cards').replaceChildren(el('p', { textContent: `저장했습니다: experience/${saved}. '등록된 내 프로젝트'에 들어갔고, 다음 분석부터 씁니다.` }),
+    $('cards').replaceChildren(el('p', { textContent: `저장했습니다: experience/${saved}. '등록된 내 프로젝트'에 들어갔고, 다음 분석부터 씁니다.${results.length > 0 ? ' 지금 보이는 결과는 저장하기 전의 것이니 다시 분석하세요.' : ''}` }),
       el('a', { href: '#top', textContent: '공고 넣으러 가기' }));
     await loadInfo();
   });
@@ -219,9 +219,11 @@ $('link').onsubmit = (event) => {
     const { text, cut, short, closed } = await request('/api/link', { url: $('link-url').value });
     fillPosting(text);
     $('link-url').value = '';
-    if (closed) notify('마감된 공고로 보입니다. 지원할 수 있는지 확인하세요.');
-    if (short) notify('읽은 내용이 짧습니다. 자격 요건과 우대 사항이 빠졌다면 직접 붙여 넣거나 캡처를 올려 주세요.');
-    if (cut) notify('공고가 길어 앞부분만 넣었습니다. 자격 요건이 들어 있는지 확인하세요.');
+    notify([
+      closed && '마감된 공고로 보입니다. 지원할 수 있는지 확인하세요.',
+      short && '읽은 내용이 짧습니다. 자격 요건과 우대 사항이 빠졌다면 직접 붙여 넣거나 캡처를 올려 주세요.',
+      cut && '공고가 길어 앞부분만 넣었습니다. 자격 요건이 들어 있는지 확인하세요.',
+    ].filter(Boolean).join(' '));
   });
 };
 
@@ -243,9 +245,12 @@ async function judgeAll() {
   const texts = [...document.querySelectorAll('.posting textarea')].map((a) => a.value.trim()).filter(Boolean);
   if (texts.length === 0) throw new Error('공고 내용을 넣어 주세요.');
   if ($('projects').children.length === 0) throw new Error('등록된 내 프로젝트가 없습니다. 먼저 프로젝트를 추가하세요.');
+  keepDraft();
   results = [];
   resetChat();
+  $('results').hidden = true; // 예전 결과를 새 결과로 착각하지 않게 한다
   $('draft').hidden = true;
+  draft = null;
   const failed = [];
   await Promise.all(texts.map(async (posting) => {
     try {
@@ -328,19 +333,32 @@ function detailsView(result) {
   return box;
 }
 
+/** 결과마다 하는 일. 하는 중이라는 것을 결과에 적어 두어, 목록을 다시 그려도 버튼이 풀리지 않게 한다 */
+function workButton(result, name, text, work, props = {}) {
+  const button = el('button', { type: 'button', textContent: result.working === name ? text : name, ...props });
+  if (result.working) button.disabled = true;
+  button.onclick = async () => {
+    result.working = name;
+    notify();
+    showResults();
+    try { await work(); } catch (error) { notify(error.message); }
+    result.working = null;
+    showResults();
+  };
+  return button;
+}
+
 function showResults() {
+  if (results.length === 0) return;
   results.sort((a, b) => ORDER.indexOf(a.verdict) - ORDER.indexOf(b.verdict));
   $('results').hidden = false;
   showMissing();
   $('list').replaceChildren(...results.map((result) => {
-    const again = el('button', { type: 'button', textContent: '다시 분석' });
-    again.onclick = () => busy(again, '분석 중…', async () => {
+    const again = workButton(result, '다시 분석', '분석 중…', async () => {
       Object.assign(result, await request('/api/judge', { title: result.title, posting: result.posting, fresh: true }));
       markOldChat();
-      showResults();
     });
-    const write = el('button', { type: 'button', className: 'primary', textContent: '초안 만들기', disabled: !result.complete });
-    write.onclick = () => busy(write, '쓰는 중…', () => openDraft(result));
+    const write = workButton(result, '초안 만들기', '쓰는 중…', () => openDraft(result), { className: 'primary', disabled: !result.complete });
     return el('article', { className: 'result' },
       el('header', {},
         el('span', { className: `tag ${TONE[result.verdict] ?? 'red'}`, textContent: result.verdict ?? '분석이 끝나지 않음' }),
@@ -410,18 +428,35 @@ showQuestions(EXAMPLES);
 $('chat').onsubmit = (event) => { event.preventDefault(); if (!$('ask').disabled) ask($('question').value); };
 
 // 초안 고치기와 승인
+/** 고친 초안이 저장되지 않았으면 한 번 멈춘다. 다시 누르면 버리고 계속한다 */
+function keepDraft() {
+  if (!draft?.dirty || draft.warned) return;
+  draft.warned = true;
+  throw new Error('고친 초안을 아직 저장하지 않았습니다. 버리고 계속하려면 한 번 더 누르세요.');
+}
+
+function goToDraft() {
+  $('draft-title').focus({ preventScroll: true });
+  $('draft').scrollIntoView({ behavior: 'smooth' });
+}
+
 async function openDraft(result) {
+  const basis = JSON.stringify([result.id, result.requirements.map((r) => r.status)]);
+  if (draft?.basis === basis) return goToDraft(); // 이미 열린 초안이면 고친 내용을 그대로 둔다
+  keepDraft();
   const { paragraphs, cached } = await request('/api/draft', { id: result.id });
-  draft = { id: result.id, paragraphs };
+  if (!results.includes(result)) return; // 그사이 공고를 새로 분석했다
+  draft = { id: result.id, paragraphs, basis };
   $('draft').hidden = false;
   $('draft-title').textContent = `자기소개서 초안: ${result.title}${cached ? ' (저장된 결과)' : ''}`;
   $('paragraphs').replaceChildren(...paragraphs.map((p) =>
     el('div', { className: 'paragraph' }, el('h3', { textContent: p.title }), ...p.sentences.map((s) => sentenceView(p, s)))));
   $('paragraphs').querySelectorAll('textarea').forEach(fit);
   resetSave();
-  $('draft-title').focus({ preventScroll: true });
-  $('draft').scrollIntoView({ behavior: 'smooth' });
+  goToDraft();
 }
+
+const markDirty = () => { draft.dirty = true; draft.warned = false; };
 
 const fit = (area) => { area.style.height = 'auto'; area.style.height = `${area.scrollHeight + 2}px`; };
 
@@ -434,7 +469,7 @@ function sentenceView(paragraph, sentence) {
     el('div', { className: 'meta' }, el('span', {}, status, ' ', note),
       el('button', {
         type: 'button', className: 'small', textContent: '문장 지우기',
-        onclick: () => { paragraph.sentences.splice(paragraph.sentences.indexOf(sentence), 1); box.remove(); resetSave(); },
+        onclick: () => { paragraph.sentences.splice(paragraph.sentences.indexOf(sentence), 1); box.remove(); markDirty(); resetSave(); },
       })),
     sentence.evidence.length > 0 ? el('details', {}, el('summary', { textContent: `근거 ${sentence.evidence.length}개` }), ...sentence.evidence.map((e) => evidenceView(e))) : null);
   const paint = () => {
@@ -446,6 +481,7 @@ function sentenceView(paragraph, sentence) {
   let timer;
   area.oninput = () => {
     fit(area);
+    markDirty();
     sentence.text = area.value;
     sentence.edited = area.value.trim() !== original;
     clearTimeout(timer);
@@ -474,8 +510,9 @@ function resetSave() {
 
 async function save() {
   const confirmed = $('save').dataset.confirmed === 'yes';
-  const { saved, left } = await request('/api/save', { ...draft, confirmed });
+  const { saved, left } = await request('/api/save', { id: draft.id, paragraphs: draft.paragraphs, confirmed });
   if (saved) {
+    draft.dirty = false;
     resetSave();
     $('summary').textContent = `저장했습니다: drafts/${saved}`;
     return;
