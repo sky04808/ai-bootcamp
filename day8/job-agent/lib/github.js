@@ -1,5 +1,8 @@
 // 공개 GitHub 저장소의 README와 사용 언어를 읽는다. 주소는 항상 api.github.com만 부른다.
+import { removeComments } from './html.js';
+
 export const MAX_README = 40000;
+const MAX_RAW = 200000; // 정리하기 전에 읽는 최대 글자 수
 
 /** GitHub 저장소 주소만 받는다. 아니면 null */
 export function parseRepo(url) {
@@ -13,11 +16,11 @@ export function parseRepo(url) {
 
 /** 그림, 태그, 강조 기호를 지워 글만 남긴다. AI가 옮긴 문장을 이 글과 그대로 비교한다 */
 export function cleanReadme(text) {
-  return text
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/<\/?[a-z][^>]*>/gi, ' ')
+  return removeComments(text)
+    // 닫지 않은 괄호가 많은 글에서 멈추지 않게 길이를 제한한다
+    .replace(/!\[[^\]]{0,500}\]\([^)]{0,1000}\)/g, '')
+    .replace(/\[([^\]]{0,500})\]\([^)]{0,1000}\)/g, '$1')
+    .replace(/<\/?[a-z][^<>]*>/gi, ' ')
     .replace(/\*\*|`/g, '')
     .replace(/[ \t]+/g, ' ')
     .replace(/\n\s*\n+/g, '\n\n')
@@ -38,7 +41,7 @@ export async function readRepo({ owner, repo }, { fetchFn = fetch, signal } = {}
     get('/readme', 'application/vnd.github.raw+json').then((r) => r.text()),
     get('/languages', 'application/vnd.github+json').then((r) => r.json()),
   ]);
-  const text = cleanReadme(readme);
+  const text = cleanReadme(readme.slice(0, MAX_RAW));
   if (!text) throw new Error('README가 비어 있습니다.');
-  return { readme: text.slice(0, MAX_README), cut: text.length > MAX_README, languages: Object.keys(languages) };
+  return { readme: text.slice(0, MAX_README), cut: text.length > MAX_README || readme.length > MAX_RAW, languages: Object.keys(languages) };
 }

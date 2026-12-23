@@ -21,6 +21,12 @@ test('README에서 그림과 태그를 지우고 글은 남긴다', () => {
   assert.equal(cleanReadme('# 앱\n![뱃지](https://a.b)\n<br>\n**40% 이상** [문서](x.md) `코드`'), '# 앱\n\n40% 이상 문서 코드');
 });
 
+test('닫지 않은 괄호가 가득한 README에도 멈추지 않는다', () => {
+  const started = performance.now();
+  for (const bad of ['[', '![](', '<!--', '<a ']) cleanReadme(bad.repeat(200000 / bad.length));
+  assert.ok(performance.now() - started < 3000);
+});
+
 test('README에 없는 근거와 숫자는 빨갛게, 빈칸은 빈칸으로 표시한다', () => {
   const mark = (value, quote) => checkField({ value, quote }, '레시피 1,161개를 연동').mark;
   assert.deepEqual([mark('1161개 연동함', '1,161개를 연동'), mark('2,000개 연동함', '1,161개를 연동'), mark('연동함', '없는 글'), mark('', '')],

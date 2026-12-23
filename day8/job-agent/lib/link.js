@@ -2,6 +2,7 @@
 import { lookup as dnsLookup } from 'node:dns';
 import { get as httpsGet } from 'node:https';
 import { BlockList, isIP } from 'node:net';
+import { findBlocks, removeBlocks, removeComments } from './html.js';
 import { removeHidden } from './judge.js';
 
 const MAX_BYTES = 3_000_000;
@@ -65,6 +66,22 @@ export function fetchOnce(url, signal) {
   });
 }
 
+/** robots.txt 규칙 하나와 비교한다. *는 아무 글자, 맨 끝의 $는 주소의 끝이다 */
+function matchRule(rule, path) {
+  const toEnd = rule.endsWith('$');
+  const [first, ...rest] = (toEnd ? rule.slice(0, -1) : rule).split('*');
+  if (!path.startsWith(first)) return false;
+  if (rest.length === 0) return !toEnd || path === first;
+  const tail = toEnd ? rest.pop() : '';
+  let at = first.length;
+  for (const part of rest) {
+    const found = path.indexOf(part, at);
+    if (found < 0) return false;
+    at = found + part.length;
+  }
+  return path.endsWith(tail) && path.length - tail.length >= at;
+}
+
 /** robots.txt에서 우리 이름이나 모두(*)에게 적용되는 규칙으로 path를 읽어도 되는지 본다 */
 export function robotsAllow(text, path) {
   const groups = [];
@@ -83,7 +100,7 @@ export function robotsAllow(text, path) {
   }
   const mine = groups.filter((g) => g.agents.includes(AGENT));
   const rules = (mine.length > 0 ? mine : groups.filter((g) => g.agents.includes('*'))).flatMap((g) => g.rules);
-  const matches = ({ value }) => new RegExp(`^${value.replace(/[.+?^{}()|[\]\\]/g, '\\$&').replace(/\*+/g, '.*').replace(/\$(?!$)/g, '\\$')}`).test(path);
+  const matches = ({ value }) => matchRule(value, path);
   // 가장 긴 규칙이 이기고, 길이가 같으면 허용이 이긴다
   const best = rules.filter(matches).sort((a, b) => b.value.length - a.value.length || b.allow - a.allow)[0];
   return best ? best.allow : true;
@@ -102,22 +119,24 @@ const unescape = (text) => text.replace(/&(?:#x([0-9a-f]{1,6})|#(\d{1,7})|(\w+))
   return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
 });
 
+const HIDDEN_BLOCKS = ['script', 'style', 'noscript', 'svg', 'nav', 'header', 'footer', 'template', 'select'];
+
 export function htmlToText(html) {
-  return removeHidden(unescape(html
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<(script|style|noscript|svg|nav|header|footer|template|select)\b[\s\S]*?<\/\1\s*>/gi, ' ')
+  return removeHidden(unescape(removeBlocks(removeComments(html), HIDDEN_BLOCKS)
     .replace(/\s+/g, ' ')
-    .replace(/<li\b[^>]*>/gi, '\n- ')
-    .replace(/<\/?(?:p|div|br|ul|ol|tr|h[1-6]|section|article|dt|dd|table)\b[^>]*>/gi, '\n')
-    .replace(/<[^>]*>/g, ' ')))
-    .replace(/\s*[•●▪]\s*/g, '\n- ') // 한 줄로 붙은 항목을 나눈다
-    .replace(/[ \t]+/g, ' ').replace(/ *\n[ \n]*/g, '\n').replace(/\n- *\n/g, '\n- ').trim();
+    .replace(/<li\b[^<>]*>/gi, '\n- ')
+    .replace(/<\/?(?:p|div|br|ul|ol|tr|h[1-6]|section|article|dt|dd|table)\b[^<>]*>/gi, '\n')
+    .replace(/<[^<>]*>/g, ' ')))
+    .replace(/[^\S\n]+/g, ' ').replace(/ ?\n[ \n]*/g, '\n')
+    .replace(/\s?[•●▪]\s?/g, '\n- ') // 한 줄로 붙은 항목을 나눈다
+    .replace(/\n- *\n/g, '\n- ').trim();
 }
 
 /** 채용공고용 구조화 데이터(JobPosting)가 있으면 그 내용을 쓰고, 없으면 화면 글을 쓴다 */
 export function extractPosting(html) {
   const screen = screenText(html);
-  for (const [, json] of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+  for (const { open, inner: json } of findBlocks(html, ['script'])) {
+    if (!open.includes('application/ld+json')) continue;
     try {
       const data = JSON.parse(json);
       const job = [data, ...(Array.isArray(data) ? data : []), ...(data['@graph'] ?? [])].find((d) => [d?.['@type']].flat().includes('JobPosting'));
@@ -135,9 +154,10 @@ export function extractPosting(html) {
 }
 
 function screenText(html) {
-  const title = htmlToText(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? '');
-  const main = /<(main|article)\b[^>]*>([\s\S]*)<\/\1>/i.exec(html)?.[2] ?? /<body\b[^>]*>([\s\S]*)/i.exec(html)?.[1] ?? html;
-  return `# ${title}\n\n${htmlToText(main)}`;
+  const [title] = findBlocks(html, ['title']);
+  const [main] = findBlocks(html, ['main', 'article'], { last: true });
+  const body = main?.inner ?? html.slice(Math.max(html.search(/<body\b/i), 0));
+  return `# ${htmlToText(title?.inner ?? '')}\n\n${htmlToText(body)}`;
 }
 
 const SHORT = 300; // 이보다 짧으면 빠진 내용이 있을 수 있다

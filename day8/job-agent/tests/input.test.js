@@ -42,6 +42,13 @@ test('보이지 않는 글자를 지우고, 한 줄로 붙은 항목을 나눈�
   assert.equal(extractPosting('<title>공고</title><body>자격요건 • React\u200b 경험 • Git</body>'), '# 공고\n\n자격요건\n- React 경험\n- Git');
 });
 
+test('닫지 않은 태그가 가득한 페이지에도 멈추지 않는다', () => {
+  const started = performance.now();
+  for (const bad of ['<script ', '<script>', '<!--', '<', '<title>', '<main>', '<script application/ld+json', '<br>', '&#8195;', '&#10; ']) extractPosting(bad.repeat(300000 / bad.length));
+  assert.equal(robotsAllow(`User-agent: *\nDisallow: /${'*a'.repeat(30)}$`, `/${'a'.repeat(3000)}b`), true);
+  assert.ok(performance.now() - started < 3000);
+});
+
 test('허용한 공고는 읽고, 막은 곳과 공고가 아닌 곳은 이유를 알린다', async () => {
   const job = page('<body>자격 요건 Python</body>');
   const read = (pages, url = 'https://a.com/1') => readLink(url, { fetchPage: site(pages) });
