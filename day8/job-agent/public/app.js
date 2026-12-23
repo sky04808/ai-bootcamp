@@ -345,10 +345,17 @@ function showResults() {
 const EXAMPLES = ['어디부터 지원하는 게 좋아?', '가장 먼저 채워야 할 부족한 점은?', '내 경험 중 무엇을 강조하면 좋아?'];
 let history = []; // 다음 질문에 이어서 보낼 대화
 
+/** 누르면 바로 물어보는 질문 버튼을 보여 준다 */
+function showQuestions(questions) {
+  $('examples').replaceChildren(...questions.map((text) =>
+    el('button', { type: 'button', className: 'small', textContent: text, onclick: () => { if (!$('ask').disabled) ask(text); } })));
+  $('examples').hidden = questions.length === 0;
+}
+
 function resetChat() {
   history = [];
   $('talk').replaceChildren();
-  $('examples').hidden = false;
+  showQuestions(EXAMPLES);
 }
 
 /** 판단이 바뀌면 앞의 답이 맞지 않을 수 있어, 표시를 남기고 대화를 새로 시작한다 */
@@ -356,6 +363,7 @@ function markOldChat() {
   if (history.length === 0) return;
   history = [];
   $('talk').append(el('p', { className: 'hint', textContent: '여기까지는 판단이 바뀌기 전의 답입니다. 다시 물어보세요.' }));
+  showQuestions(EXAMPLES);
 }
 
 function pointView({ text, conditions, evidence }) {
@@ -374,20 +382,22 @@ const ask = (question) => busy($('ask'), '답하는 중…', async () => {
   $('examples').hidden = true;
   const ids = results.map((r) => r.id);
   try {
-    const { points } = await request('/api/chat', { ids, question, history });
+    const { points, next } = await request('/api/chat', { ids, question, history });
     if (!mine.isConnected) return; // 그사이 공고를 새로 분석했다
     mine.after(el('div', { className: 'reply' }, ...points.map(pointView)));
     history.push({ question, answer: points.map((p) => p.text).join(' ') });
     $('question').value = '';
+    // AI가 고른 질문이 없으면 아직 묻지 않은 예시를 보여 준다
+    showQuestions(next.length > 0 ? next : EXAMPLES.filter((q) => !history.some((h) => h.question === q)));
   } catch (error) {
     mine.remove();
     $('question').value = question; // 다시 보낼 수 있게 남긴다
-    $('examples').hidden = $('talk').children.length > 0;
+    $('examples').hidden = $('examples').children.length === 0;
     throw error;
   }
 });
 
-$('examples').append(...EXAMPLES.map((text) => el('button', { type: 'button', className: 'small', textContent: text, onclick: () => { if (!$('ask').disabled) ask(text); } })));
+showQuestions(EXAMPLES);
 $('chat').onsubmit = (event) => { event.preventDefault(); if (!$('ask').disabled) ask($('question').value); };
 
 // 초안 고치기와 승인

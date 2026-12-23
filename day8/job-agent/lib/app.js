@@ -206,9 +206,9 @@ export function createApp({ root, call, fetchFn, fetchPage, dataRoot = root, exp
       const past = (Array.isArray(history) ? history : []).slice(-6)
         .map((h) => ({ question: String(h?.question ?? '').slice(0, MAX_QUESTION), answer: String(h?.answer ?? '').slice(0, 2000) }));
       const seen = picked.map(({ title, complete, requirements }) => ({ title, complete, requirements }));
-      const { points } = await cached('chat', [asked, past, seen, cards], false, () =>
+      const { points, next } = await cached('chat', [asked, past, seen, cards], false, () =>
         answerQuestion({ question: asked, history: past, jobs: seen, cards, call, signal: AbortSignal.timeout(120000) }));
-      return { points };
+      return { points, next };
     },
 
     async 'POST /api/check'({ id, sentence }) {
