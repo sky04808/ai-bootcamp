@@ -1,5 +1,5 @@
 # 알뜰 냉장고
-- 상태: 초안
+- 상태: 승인 2026-12-23
 - 출처: https://github.com/sky04808/Fridge-ingredient-manager-recipe-recommendation-web-app
 - 기간: 2026년 2학기, 13주
 - 형태: 팀 프로젝트 (3명), 팀장
