@@ -20,6 +20,15 @@
   <main>
     <p id="notice" class="notice" role="alert" hidden></p>
 
+    <section aria-labelledby="import-title">
+      <h2 id="import-title">내 프로젝트 추가</h2>
+      <form id="import" class="actions">
+        <input id="repo" type="text" inputmode="url" autocomplete="off" aria-label="GitHub 저장소 주소" placeholder="https://github.com/이름/저장소">
+        <button type="submit" id="load-repo">README로 카드 만들기</button>
+      </form>
+      <div id="cards" class="cards" hidden></div>
+    </section>
+
     <section aria-labelledby="input-title">
       <div class="section-head">
         <h2 id="input-title">관심 있는 공고</h2>

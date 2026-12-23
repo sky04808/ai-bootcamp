@@ -1,9 +1,11 @@
 // 화면이 부르는 서버. 판단 결과는 서버가 기억하고, 브라우저가 보낸 값은 다시 검사한다.
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
-import { loadExperiences } from './experience.js';
+import { loadExperiences, parseExperience } from './experience.js';
 import { judgePosting } from './agent.js';
 import { classify } from './judge.js';
+import { parseRepo, readRepo } from './github.js';
+import { draftCards, findPlace, saveCards, toMarkdown } from './import.js';
 import { DEFAULT_QUESTION, checkSentence, countMarks, draftToText, findMissingTech, saveDraft, writeDraft } from './draft.js';
 
 const MAX_BODY = 200000;
@@ -40,13 +42,14 @@ async function readJson(req) {
 }
 
 /** root: 프로젝트 폴더 URL. call: AI를 부르는 함수 (테스트에서 가짜로 바꾼다) */
-export function createApp({ root, call, dataRoot = root }) {
+export function createApp({ root, call, fetchFn, dataRoot = root, experience = new URL('experience/', root) }) {
   const jobs = new Map(); // id → { title, posting, cards, requirements, original, complete }
+  const imports = new Map(); // id → { owner, repo, url }
   const at = (path) => new URL(path, root);
 
   // 판단 규칙이 바뀌면 예전 결과를 쓰지 않도록 코드 내용도 열쇠에 넣는다
   const readRules = (...names) => Promise.all(names.map((name) => readFile(at(`lib/${name}.js`), 'utf8')));
-  const rules = { judge: readRules('agent', 'judge'), draft: readRules('draft', 'judge') };
+  const rules = { judge: readRules('agent', 'judge'), draft: readRules('draft', 'judge'), import: readRules('import') };
 
   async function cached(kind, input, fresh, make) {
     const key = createHash('sha256').update(JSON.stringify([kind, input, await rules[kind]])).digest('hex').slice(0, 32);
@@ -75,7 +78,7 @@ export function createApp({ root, call, dataRoot = root }) {
 
   const api = {
     async 'GET /api/info'() {
-      const { cards, drafts, problems } = await loadExperiences(at('experience/'));
+      const { cards, drafts, problems } = await loadExperiences(experience);
       const projects = [...new Set(cards.map((c) => c.project))]
         .map((name) => ({ name, count: cards.filter((c) => c.project === name && !c.id.endsWith('0')).length }));
       const names = (await readdir(at('samples/'))).filter((n) => n.endsWith('.md')).sort();
@@ -83,10 +86,40 @@ export function createApp({ root, call, dataRoot = root }) {
       return { projects, drafts, problems, samples };
     },
 
+    // GitHub README로 카드 초안을 만든다. 아직 저장하지 않는다
+    async 'POST /api/import'({ url, fresh }) {
+      const repo = parseRepo(url);
+      if (!repo) throw new UserError('GitHub 저장소 주소를 넣어 주세요. 예: https://github.com/이름/저장소');
+      const source = await readRepo(repo, { fetchFn, signal: AbortSignal.timeout(20000) }).catch((error) => {
+        throw new UserError(error.name === 'Error' ? error.message : 'GitHub에 연결하지 못했습니다.', 502);
+      });
+      const draft = await cached('import', [repo.url, source], fresh === true, () =>
+        draftCards({ ...source, call, signal: AbortSignal.timeout(180000) }));
+      const place = await findPlace(experience, repo);
+      const id = randomUUID();
+      imports.set(id, repo);
+      return { id, url: repo.url, cut: source.cut, exists: place.exists, ...draft };
+    },
+
+    // 사람이 승인한 카드만 저장한다. 이미 있는 프로젝트는 한 번 더 확인받고 바꾼다
+    async 'POST /api/import/save'({ id, project, confirmed }) {
+      const repo = imports.get(id);
+      if (!repo) throw new UserError('가져온 내용을 찾을 수 없습니다. 주소를 다시 넣어 주세요.', 404);
+      if (!project || !Array.isArray(project.cards) || project.cards.length === 0) throw new UserError('카드가 하나 이상 있어야 합니다.');
+      const place = await findPlace(experience, repo);
+      const now = new Date(Date.now() + 9 * 3600 * 1000).toISOString();
+      const markdown = toMarkdown(project, { url: repo.url, letter: place.letter, today: now.slice(0, 10) });
+      const { problems } = parseExperience(markdown, place.file);
+      if (problems.length > 0) throw new UserError(`저장하기 전에 채워 주세요. ${problems.join(', ')}`);
+      if (place.exists && confirmed !== true) return { saved: null, exists: true };
+      await saveCards(experience, place, markdown, new URL('cache/backup/', dataRoot), now.slice(0, 19).replace(/\D/g, ''));
+      return { saved: place.file, exists: place.exists };
+    },
+
     async 'POST /api/judge'({ title, posting, fresh }) {
       if (typeof posting !== 'string' || !posting.trim()) throw new UserError('공고 내용을 넣어 주세요.');
       if (posting.length > 20000) throw new UserError('공고는 20,000자까지 넣을 수 있습니다.');
-      const { cards, problems } = await loadExperiences(at('experience/'));
+      const { cards, problems } = await loadExperiences(experience);
       if (problems.length > 0) throw new UserError(`경험 카드를 고쳐야 합니다. ${problems[0]}`);
       if (cards.length === 0) throw new UserError('승인한 경험 카드가 없습니다.');
       const result = await cached('judge', [posting, cards], fresh === true, () =>

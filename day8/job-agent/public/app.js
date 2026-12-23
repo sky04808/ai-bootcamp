@@ -47,6 +47,68 @@ async function busy(button, text, work) {
   button.textContent = label;
 }
 
+// GitHub README로 카드 만들기
+const MARK_TEXT = { ok: 'README에 근거 있음', red: '근거 없음', empty: '비어 있음', write: '직접 쓰기', check: '내가 고침', named: 'AI가 붙인 이름' };
+
+/** 고칠 수 있는 칸 하나. get()으로 지금 값을 읽는다 */
+function fieldView(name, { value = '', quote = '', mark = 'empty', note = '' }) {
+  const area = el('textarea', { value, rows: 1 });
+  const status = el('p');
+  const box = el('div', {}, el('label', {}, name, area), status);
+  const paint = (now, text) => {
+    box.className = `field ${now}`;
+    status.textContent = [MARK_TEXT[now], text].filter(Boolean).join(': ');
+  };
+  area.oninput = () => { fit(area); paint(area.value.trim() ? 'check' : 'empty', ''); };
+  paint(mark, mark === 'ok' ? `“${quote}”` : note);
+  return { box, get: () => area.value };
+}
+
+function showCards(data) {
+  const name = fieldView('프로젝트 이름', { value: data.name, mark: 'named', note: '맞는지 확인하세요.' });
+  const role = fieldView('내 역할', { mark: 'write', note: '실제로 맡은 일을 적어 주세요. AI 도구와 함께 했다면 그것도 적습니다.' });
+  const info = Object.entries(data.info).map(([key, field]) => [key, fieldView(key, field)]);
+  let cards = data.cards.map((card) => {
+    const title = fieldView('제목', { value: card.title, mark: 'named', note: '맞는지 확인하세요.' });
+    const fields = Object.entries(card.fields).map(([key, field]) => [key, fieldView(key, field)]);
+    const item = { title, fields };
+    item.box = el('div', { className: 'card' }, title.box, ...fields.map(([, f]) => f.box),
+      el('div', {}, el('button', {
+        type: 'button', className: 'small', textContent: '이 카드 빼기',
+        onclick: () => { cards = cards.filter((c) => c !== item); item.box.remove(); },
+      })));
+    return item;
+  });
+  const values = (fields) => Object.fromEntries(fields.map(([key, f]) => [key, f.get()]));
+  const message = el('p', { className: 'hint' }, data.exists ? '이미 등록한 프로젝트입니다. 저장하면 지금 카드를 바꿉니다.' : 'README와 비교해 틀린 내용을 고친 뒤 승인하세요.');
+  message.setAttribute('aria-live', 'polite');
+  let confirmed = false;
+  const saveButton = el('button', { type: 'button', className: 'primary', textContent: '승인하고 카드 저장' });
+  saveButton.onclick = () => busy(saveButton, '저장 중…', async () => {
+    const project = { name: name.get(), role: role.get(), info: values(info), cards: cards.map((c) => ({ title: c.title.get(), ...values(c.fields) })) };
+    const { saved } = await request('/api/import/save', { id: data.id, project, confirmed });
+    if (!saved) {
+      confirmed = true;
+      message.textContent = '지금 등록된 카드를 이 내용으로 바꿉니다. 바꾸려면 한 번 더 누르세요. 예전 카드는 cache/backup에 남깁니다.';
+      return;
+    }
+    $('cards').replaceChildren(el('p', { textContent: `저장했습니다: experience/${saved}. 다음 분석부터 이 카드를 씁니다.` }));
+    await loadInfo();
+  });
+  $('cards').replaceChildren(
+    el('p', {}, el('a', { href: data.url, target: '_blank', rel: 'noopener', textContent: data.url }), data.cached ? ' (저장된 결과)' : '',
+      data.cut ? ' README가 길어 앞부분만 읽었습니다.' : ''),
+    name.box, role.box, ...info.map(([, f]) => f.box), ...cards.map((c) => c.box),
+    el('div', { className: 'actions' }, saveButton, message));
+  $('cards').hidden = false;
+  $('cards').querySelectorAll('textarea').forEach(fit);
+}
+
+$('import').onsubmit = (event) => {
+  event.preventDefault();
+  busy($('load-repo'), 'README 읽는 중…', async () => showCards(await request('/api/import', { url: $('repo').value })));
+};
+
 // 공고 넣기
 function addPosting(text = '') {
   if ($('postings').children.length >= MAX_POSTINGS) return notify(`공고는 한 번에 ${MAX_POSTINGS}개까지 넣을 수 있습니다.`);
@@ -243,11 +305,14 @@ $('save').onclick = () => {
 };
 $('load-samples').onclick = () => { $('postings').replaceChildren(); samples.forEach((text) => addPosting(text)); };
 
-window.onresize = () => document.querySelectorAll('.sentence textarea').forEach(fit);
+window.onresize = () => document.querySelectorAll('.sentence textarea, .field textarea').forEach(fit);
 
-addPosting();
-request('/api/info').then((info) => {
+async function loadInfo() {
+  const info = await request('/api/info');
   samples = info.samples;
   $('projects').replaceChildren(...info.projects.map((p) => el('li', { textContent: `${p.name} · 경험 ${p.count}개` })));
   if (info.problems.length > 0) notify(`경험 카드를 고쳐야 합니다: ${info.problems.join(', ')}`);
-}).catch((error) => notify(error.message));
+}
+
+addPosting();
+loadInfo().catch((error) => notify(error.message));

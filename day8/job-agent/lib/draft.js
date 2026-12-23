@@ -61,7 +61,7 @@ const SCHEMA = {
   required: ['paragraphs'],
 };
 
-const numbers = (text) => (text.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(\.\d+)?/g) ?? []);
+export const numbers = (text) => (text.replace(/(\d),(?=\d{3})/g, '$1').match(/\d+(\.\d+)?/g) ?? []);
 
 /**
  * 문장 하나를 확인해 표시(mark)를 정한다.
