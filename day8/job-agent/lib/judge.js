@@ -2,7 +2,11 @@
 export const MATCHES = ['직접', '관련', '없음']; // AI가 요소마다 고르는 값
 export const KINDS = ['필수', '우대'];
 
-const squash = (text) => String(text ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
+// 채용 사이트의 글에는 눈에 보이지 않는 글자가 섞여 있어 비교하기 전에 지운다
+const HIDDEN = /[\u00ad\u200b-\u200f\u2060\ufeff]/g;
+export const removeHidden = (text) => String(text ?? '').replace(HIDDEN, '');
+
+const squash = (text) => removeHidden(text).normalize('NFC').replace(/\s+/g, ' ').trim();
 
 /** quote가 text에 그대로 들어 있는지 본다 (띄어쓰기와 줄바꿈 개수 차이는 무시) */
 export function hasQuote(text, quote) {
@@ -29,8 +33,8 @@ export function checkPart({ need, tech, match, evidence }, cards) {
 
 /** 요소별 결과로 조건의 판단을 정한다 */
 export function decideStatus(personal, parts) {
+  if (parts.some((p) => p.tech && p.match === '없음')) return '부족'; // 요구한 기술을 쓴 적이 없다 ("React 경력 3년"도 마찬가지)
   if (personal) return '확인 필요'; // 카드에 적지 않는 조건이라 사람이 확인한다
-  if (parts.some((p) => p.tech && p.match === '없음')) return '부족'; // 요구한 기술을 쓴 적이 없다
   if (parts.every((p) => p.match === '직접')) return '충족';
   return parts.every((p) => p.match === '없음') ? '부족' : '확인 필요';
 }

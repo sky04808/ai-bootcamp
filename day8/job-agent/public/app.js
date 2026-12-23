@@ -109,6 +109,70 @@ $('import').onsubmit = (event) => {
   busy($('load-repo'), 'README 읽는 중…', async () => showCards(await request('/api/import', { url: $('repo').value })));
 };
 
+// 링크와 캡처를 글로 바꿔 공고 칸에 넣기
+const SLICE = 1500;   // 긴 캡처를 자르는 높이. 한 장이 너무 길면 글자가 뭉개진다
+const OVERLAP = 100;  // 잘린 줄을 놓치지 않게 겹치는 높이
+const MAX_SLICES = 10;
+
+async function sliceImage(file) {
+  let image;
+  try { image = await createImageBitmap(file); } catch { throw new Error('열 수 없는 이미지입니다.'); }
+  const scale = Math.min(1, 1400 / image.width);
+  const [width, height] = [Math.round(image.width * scale), Math.round(image.height * scale)];
+  const slices = [];
+  for (let top = 0; top === 0 || top + OVERLAP < height; top += SLICE - OVERLAP) {
+    const canvas = el('canvas', { width, height: Math.min(SLICE, height - top) });
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#fff'; // 투명한 배경이 검게 바뀌지 않게 한다
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, -top, width, height);
+    slices.push(canvas.toDataURL('image/jpeg', 0.88));
+    if (slices.length > MAX_SLICES) throw new Error('캡처가 너무 깁니다. 자격 요건과 우대 사항이 나온 부분만 올려 주세요.');
+  }
+  return slices;
+}
+
+/** 비어 있는 공고 칸이 있으면 거기에, 없으면 새 칸에 넣는다 */
+function fillPosting(text) {
+  const empty = [...document.querySelectorAll('.posting textarea')].find((a) => !a.value.trim());
+  if (empty) empty.value = text; else addPosting(text);
+  const area = empty ?? [...document.querySelectorAll('.posting textarea')].at(-1);
+  area.closest('.posting').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  area.focus({ preventScroll: true });
+}
+const hasRoom = () => {
+  const areas = [...document.querySelectorAll('.posting textarea')];
+  if (areas.length >= MAX_POSTINGS && areas.every((a) => a.value.trim())) throw new Error(`공고는 한 번에 ${MAX_POSTINGS}개까지 넣을 수 있습니다.`);
+};
+
+const readFiles = (files) => busy($('pick-capture'), '캡처 읽는 중…', async () => {
+  hasRoom();
+  const images = (await Promise.all([...files].map(sliceImage))).flat();
+  if (images.length > MAX_SLICES) throw new Error('캡처가 너무 깁니다. 공고 하나씩 올려 주세요.');
+  fillPosting((await request('/api/capture', { images })).text);
+});
+
+$('pick-capture').onclick = () => $('capture').click();
+$('capture').onchange = () => { const files = [...$('capture').files]; $('capture').value = ''; if (files.length > 0) readFiles(files); };
+document.onpaste = (event) => {
+  const files = [...event.clipboardData.files].filter((f) => f.type.startsWith('image/'));
+  if (files.length === 0 || $('pick-capture').disabled) return;
+  event.preventDefault();
+  readFiles(files);
+};
+$('link').onsubmit = (event) => {
+  event.preventDefault();
+  busy($('load-link'), '읽는 중…', async () => {
+    hasRoom();
+    const { text, cut, short, closed } = await request('/api/link', { url: $('link-url').value });
+    fillPosting(text);
+    $('link-url').value = '';
+    if (closed) notify('마감된 공고로 보입니다. 지원할 수 있는지 확인하세요.');
+    if (short) notify('읽은 내용이 짧습니다. 자격 요건과 우대 사항이 빠졌다면 직접 붙여 넣거나 캡처를 올려 주세요.');
+    if (cut) notify('공고가 길어 앞부분만 넣었습니다. 자격 요건이 들어 있는지 확인하세요.');
+  });
+};
+
 // 공고 넣기
 function addPosting(text = '') {
   if ($('postings').children.length >= MAX_POSTINGS) return notify(`공고는 한 번에 ${MAX_POSTINGS}개까지 넣을 수 있습니다.`);
@@ -137,11 +201,16 @@ async function judgeAll() {
 }
 
 // 결과 보기
+/** "React.js 사용 경험"과 "React"를 같은 기술로 센다 */
+const techNames = (need) => need.replace(/\s*등(\s.*)?$/, '').split(/\s*(?:또는|혹은|및|,|\/|·)\s*/)
+  .map((name) => name.replace(/(?:[을를]\s*(?:이용|사용|활용)한)?(?:\s*(?:사용|활용|개발|관련|경험|지식|능력|이해))+$/, '').replace(/^(React|Vue)\.?js$/i, '$1').replace(/^React-Native$/i, 'React Native').trim())
+  .filter(Boolean);
+
 function showMissing() {
   const count = new Map();
   for (const { requirements } of results) {
     const names = requirements.filter((r) => r.status === '부족').flatMap((r) => r.parts)
-      .filter((p) => p.tech && p.match === '없음').flatMap((p) => p.need.split(/\s*(?:또는|혹은|및|,|\/|·)\s*/)).filter(Boolean);
+      .filter((p) => p.tech && p.match === '없음').flatMap((p) => techNames(p.need));
     for (const name of new Set(names)) count.set(name, (count.get(name) ?? 0) + 1);
   }
   const items = [...count].sort((a, b) => b[1] - a[1]).map(([name, n]) =>

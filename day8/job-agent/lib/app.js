@@ -4,11 +4,14 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { loadExperiences, parseExperience } from './experience.js';
 import { judgePosting } from './agent.js';
 import { classify } from './judge.js';
+import { MAX_IMAGES, readCapture, readImage } from './capture.js';
+import { LinkError, readLink } from './link.js';
 import { parseRepo, readRepo } from './github.js';
 import { draftCards, findPlace, saveCards, toMarkdown } from './import.js';
 import { DEFAULT_QUESTION, checkSentence, countMarks, draftToText, findMissingTech, saveDraft, writeDraft } from './draft.js';
 
 const MAX_BODY = 200000;
+const MAX_IMAGE_BODY = 12000000;
 const FILES = {
   '/': ['index.html', 'text/html'],
   '/style.css': ['style.css', 'text/css'],
@@ -25,13 +28,13 @@ class UserError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
 }
 
-async function readJson(req) {
+async function readJson(req, limit) {
   if (!String(req.headers['content-type']).startsWith('application/json')) throw new UserError('JSON 요청만 받습니다.', 415);
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_BODY) throw new UserError('내용이 너무 깁니다.', 413);
+    if (size > limit) throw new UserError('내용이 너무 깁니다.', 413);
     chunks.push(chunk);
   }
   try {
@@ -42,14 +45,14 @@ async function readJson(req) {
 }
 
 /** root: 프로젝트 폴더 URL. call: AI를 부르는 함수 (테스트에서 가짜로 바꾼다) */
-export function createApp({ root, call, fetchFn, dataRoot = root, experience = new URL('experience/', root) }) {
+export function createApp({ root, call, fetchFn, fetchPage, dataRoot = root, experience = new URL('experience/', root) }) {
   const jobs = new Map(); // id → { title, posting, cards, requirements, original, complete }
   const imports = new Map(); // id → { owner, repo, url }
   const at = (path) => new URL(path, root);
 
   // 판단 규칙이 바뀌면 예전 결과를 쓰지 않도록 코드 내용도 열쇠에 넣는다
   const readRules = (...names) => Promise.all(names.map((name) => readFile(at(`lib/${name}.js`), 'utf8')));
-  const rules = { judge: readRules('agent', 'judge'), draft: readRules('draft', 'judge'), import: readRules('import') };
+  const rules = { judge: readRules('agent', 'judge'), draft: readRules('draft', 'judge'), import: readRules('import'), capture: readRules('capture') };
 
   async function cached(kind, input, fresh, make) {
     const key = createHash('sha256').update(JSON.stringify([kind, input, await rules[kind]])).digest('hex').slice(0, 32);
@@ -114,6 +117,28 @@ export function createApp({ root, call, fetchFn, dataRoot = root, experience = n
       if (place.exists && confirmed !== true) return { saved: null, exists: true };
       await saveCards(experience, place, markdown, new URL('cache/backup/', dataRoot), now.slice(0, 19).replace(/\D/g, ''));
       return { saved: place.file, exists: place.exists };
+    },
+
+    // 링크와 캡처는 글로 바꿔 돌려주기만 한다. 사람이 확인한 뒤 분석한다
+    async 'POST /api/link'({ url }) {
+      try {
+        return await readLink(url, { fetchPage, signal: AbortSignal.timeout(20000) });
+      } catch (error) {
+        if (error instanceof LinkError) throw new UserError(error.message);
+        console.error(`링크 읽기 실패: ${error.code ?? error.name}`);
+        throw new UserError('사이트에 연결하지 못했습니다. 공고 내용을 복사해 붙여 넣거나 캡처를 올려 주세요.', 502);
+      }
+    },
+
+    async 'POST /api/capture'({ images }) {
+      if (!Array.isArray(images) || images.length === 0 || images.length > MAX_IMAGES) throw new UserError(`이미지는 1~${MAX_IMAGES}장까지 읽을 수 있습니다.`);
+      const checked = images.map(readImage);
+      if (checked.includes(null)) throw new UserError('읽을 수 없는 이미지입니다.');
+      const { text } = await cached('capture', checked, false, async () => ({
+        text: await readCapture({ images: checked, call, signal: AbortSignal.timeout(180000) }),
+      }));
+      if (!text) throw new UserError('이미지에서 채용공고를 찾지 못했습니다.');
+      return { text };
     },
 
     async 'POST /api/judge'({ title, posting, fresh }) {
@@ -190,7 +215,7 @@ export function createApp({ root, call, fetchFn, dataRoot = root, experience = n
       }
       const route = `${req.method} ${path}`;
       if (!Object.hasOwn(api, route)) throw new UserError('없는 주소입니다.', 404);
-      return send(200, await api[route](req.method === 'POST' ? await readJson(req) : {}));
+      return send(200, await api[route](req.method === 'POST' ? await readJson(req, path === '/api/capture' ? MAX_IMAGE_BODY : MAX_BODY) : {}));
     } catch (error) {
       if (error instanceof UserError) return send(error.status, { error: error.message });
       console.error(error.message);

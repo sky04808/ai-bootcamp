@@ -34,6 +34,13 @@
         <h2 id="input-title">관심 있는 공고</h2>
         <button type="button" id="load-samples" class="plain">가상 공고 넣기</button>
       </div>
+      <form id="link" class="actions">
+        <input id="link-url" type="text" inputmode="url" autocomplete="off" aria-label="공고 링크" placeholder="공고 링크 (https://…)">
+        <button type="submit" id="load-link">링크 읽기</button>
+        <button type="button" id="pick-capture">캡처 올리기</button>
+        <input id="capture" type="file" accept="image/*" multiple hidden>
+      </form>
+      <p class="hint">링크를 읽지 못하는 사이트는 내용을 붙여 넣거나 캡처를 올리세요. 캡처는 이 화면에 Ctrl+V로 붙여 넣어도 됩니다.</p>
       <div id="postings" class="postings"></div>
       <div class="actions">
         <button type="button" id="add" class="plain">공고 추가</button>

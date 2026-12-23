@@ -80,6 +80,7 @@ test('판단 규칙: 요구한 기술이 없으면 다른 요소가 맞아도 �
   const server = { match: '직접' };
   assert.equal(decideStatus(false, [{ match: '없음', tech: true }, server]), '부족');
   assert.equal(decideStatus(false, [{ match: '관련', tech: true }, server]), '확인 필요');
+  assert.equal(decideStatus(true, [{ match: '없음', tech: true }]), '부족', '경력 햇수를 묻기 전에 기술부터 없다');
 });
 
 test('공고에 없는 조건과 이미 기록한 조건은 거절한다', async () => {
@@ -132,6 +133,7 @@ test('분류 규칙: 우대 조건은 분류를 낮추지 않고, 필수 조건�
 test('근거는 같은 번호 카드에 그대로 있을 때만 인정한다', () => {
   assert.equal(hasQuote('서버를\n  배포함', '서버를 배포함'), true);
   assert.equal(hasQuote('서버를 배포함', ' '), false);
+  assert.equal(hasQuote('서버를 \u200b배포함', '서버를 배포함'), true);
   assert.equal(realEvidence([{ card: 'A1', quote: 'Docker로 서버를 배포함' }], cards).length, 1);
   assert.equal(realEvidence([{ card: 'A0', quote: 'Docker로 서버를 배포함' }, { card: 'Z9', quote: 'Python' }, null], cards).length, 0);
   assert.equal(realEvidence('Python', cards).length, 0);

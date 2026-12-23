@@ -2,7 +2,7 @@
 // Claude(기본)는 카드와 공고를 한 번에 받아 답하고, Gemini(예비)는 도구를 불러 하나씩 기록한다.
 import { callClaude } from './claude.js';
 import { callGemini } from './gemini.js';
-import { KINDS, MATCHES, checkPart, classify, decideStatus, hasQuote } from './judge.js';
+import { KINDS, MATCHES, checkPart, classify, decideStatus, hasQuote, removeHidden } from './judge.js';
 
 const MAX_TURNS = 12;         // Gemini를 부르는 최대 횟수. 끝없이 반복하지 않게 막는다
 const MAX_ROUNDS = 3;         // Claude에게 묻는 최대 횟수 (처음 1번 + 고치기 2번)
@@ -13,13 +13,15 @@ export const MAX_POSTING = 20000; // 공고 글자 수 제한
 const ROLE = '너는 취업 준비생의 경험과 채용공고를 비교하는 조사원이다.';
 const FIND = '공고에서 지원자에게 요구하는 조건을 빠짐없이 찾는다. 자격 요건은 "필수", 우대 사항은 "우대"다. 회사 소개, 하는 일, 복지, 전형 절차는 조건이 아니다.';
 const RULES = `조건을 쪼개는 법 (parts)
-- 조건이 요구하는 것을 요소로 나눈다. "A와 B"는 A, B 두 요소다. "A해서 B한 경험"도 A, B 두 요소다. "A 또는 B"는 한 요소다. 나눌 것이 없으면 요소는 하나다.
+- 조건이 요구하는 것을 요소로 나눈다. "A와 B"는 A, B 두 요소다. "A해서 B한 경험"도 A, B 두 요소다. "A 또는 B"는 한 요소다. "A, B 등"은 예를 든 것이므로 하나만 있어도 되는 한 요소다. 나눌 것이 없으면 요소는 하나다.
 - 특정 언어, 프레임워크, 제품의 이름(예: Python, Docker)은 하는 일과 떼어 따로 요소로 만들고 tech를 true로 한다. 나머지 요소는 false다.
 - 요소마다 카드에서 근거를 찾고 match를 정한다.
   - 직접: 카드에 그 요소를 했다고 나온다.
   - 관련: 같은 종류의 일을 했지만 그 요소를 했다고 하기에는 모자라다.
   - 없음: 카드에 나오지 않는다. 비슷한 다른 기술은 그 기술을 쓴 경험이 아니므로 없음이다.
-- 졸업, 학력, 나이, 병역, 어학 점수, 자격증, 근무 가능 여부처럼 경험이 아닌 조건은 personal을 true로 한다. 나머지는 false다.
+- 카드에 적지 않는 개인 조건은 personal을 true로 한다. 나머지는 false다.
+  - 졸업, 학력, 나이, 병역, 어학, 자격증, 근무 가능 여부, 직장 경력의 햇수
+  - 카드에서 근거를 찾을 수 없는 태도, 성격, 관심, 의사소통 능력
 
 제약
 - requirement는 공고의 문장을 한 글자도 바꾸지 않고 옮긴다.
@@ -50,7 +52,7 @@ const REQUIREMENT = {
   properties: {
     requirement: { type: 'string', description: '공고에서 그대로 옮긴 조건 문장' },
     kind: { type: 'string', enum: KINDS },
-    personal: { type: 'boolean', description: '졸업, 병역, 자격증처럼 경험이 아닌 개인 조건이면 true' },
+    personal: { type: 'boolean', description: '졸업, 병역, 자격증, 경력 햇수, 태도처럼 카드에 적지 않는 개인 조건이면 true' },
     parts: {
       type: 'array',
       description: '조건을 나눈 요소. 하나 이상',
@@ -100,7 +102,8 @@ const TOOLS = [
 /** check_requirement의 입력을 검사해 기록한다. AI에게 돌려줄 결과를 반환한다 */
 function record(args, state) {
   const { cards, posting, requirements, retried, log } = state;
-  const { requirement, kind, personal, parts, reason } = args ?? {};
+  const { kind, personal, parts, reason } = args ?? {};
+  const requirement = removeHidden(args?.requirement);
   if (!hasQuote(posting, requirement)) return { error: '공고에 없는 문장입니다. 공고의 문장을 그대로 옮기세요.' };
   if (!KINDS.includes(kind)) return { error: 'kind가 올바르지 않습니다.' };
   if (!Array.isArray(parts) || parts.length === 0 || parts.some((p) => !MATCHES.includes(p?.match))) {
@@ -213,7 +216,7 @@ export async function judgePosting({ posting, cards, engine = 'claude', log = ()
   const run = { claude: runClaude, gemini: runGemini }[engine];
   if (!run) throw new Error(`모르는 AI입니다: ${engine}`);
 
-  const state = { posting, cards, log, requirements: [], retried: new Set(), asked: false, cardsSeen: false, finished: false, cost: 0 };
+  const state = { posting: removeHidden(posting), cards, log, requirements: [], retried: new Set(), asked: false, cardsSeen: false, finished: false, cost: 0 };
   await run(state, options);
   const { requirements, finished, cost } = state;
   if (!finished) log(`분석을 마치지 못함 (기록한 조건 ${requirements.length}개)`);

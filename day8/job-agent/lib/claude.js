@@ -14,7 +14,7 @@ export function safeEnv(env) {
 export function readAnswer(stdout) {
   let data;
   try {
-    data = JSON.parse(stdout);
+    data = JSON.parse(stdout.trim().split('\n').at(-1)); // 이미지를 보내면 여러 줄이 오고 마지막 줄이 답이다
   } catch {
     throw new Error('Claude Code의 답을 읽지 못했습니다. claude 로그인 상태를 확인하세요.');
   }
@@ -25,14 +25,24 @@ export function readAnswer(stdout) {
   return { output: data.structured_output, cost: data.total_cost_usd ?? 0 };
 }
 
-export function callClaude({ system, prompt, schema, model = DEFAULT_MODEL, signal }) {
+/** 이미지가 있으면 글과 함께 한 메시지로 묶는다 */
+const imageMessage = (images, text) => JSON.stringify({
+  type: 'user',
+  message: {
+    role: 'user',
+    content: [...images.map(({ type, data }) => ({ type: 'image', source: { type: 'base64', media_type: type, data } })), { type: 'text', text }],
+  },
+}) + '\n';
+
+export function callClaude({ system, prompt, schema, images = [], model = DEFAULT_MODEL, signal }) {
   const args = [
     '-p', '--model', model,
     '--tools=',               // 파일 읽기나 명령 실행 도구를 주지 않는다
     '--safe-mode', '--strict-mcp-config', // 내 설정, 훅, 메모리, MCP 서버를 쓰지 않는다
     '--no-session-persistence',
     '--system-prompt', system,
-    '--output-format', 'json', '--json-schema', JSON.stringify(schema),
+    ...(images.length > 0 ? ['--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose'] : ['--output-format', 'json']),
+    '--json-schema', JSON.stringify(schema),
   ];
   return new Promise((resolve, reject) => {
     const child = spawn('claude', args, { cwd: tmpdir(), env: safeEnv(process.env), signal, windowsHide: true });
@@ -44,6 +54,6 @@ export function callClaude({ system, prompt, schema, model = DEFAULT_MODEL, sign
       try { resolve(readAnswer(Buffer.concat(out).toString('utf8'))); } catch (error) { reject(error); }
     });
     child.stdin.on('error', () => {}); // 먼저 끝난 경우의 오류는 위에서 처리한다
-    child.stdin.end(prompt);           // 공고와 카드는 명령줄이 아니라 표준 입력으로 보낸다
+    child.stdin.end(images.length > 0 ? imageMessage(images, prompt) : prompt);           // 공고와 카드는 명령줄이 아니라 표준 입력으로 보낸다
   });
 }
