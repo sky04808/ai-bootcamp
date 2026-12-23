@@ -95,13 +95,13 @@ function projectView(project, on) {
 const MARK_TEXT = { ok: 'README에 근거 있음', red: '근거 없음', empty: '비어 있음', write: '직접 쓰기', check: '내가 고침', named: 'AI가 붙인 이름' };
 
 /** 고칠 수 있는 칸 하나. get()으로 지금 값을 읽는다 */
-function fieldView(name, { value = '', quote = '', mark = 'empty', note = '' }) {
+function fieldView(name, { value = '', quote = '', mark = 'empty', note = '', file = '' }) {
   const area = el('textarea', { value, rows: 1 });
   const status = el('p');
   const box = el('div', {}, el('label', {}, name, area), status);
   const paint = (now, text) => {
     box.className = `field ${now}`;
-    status.textContent = [MARK_TEXT[now], text].filter(Boolean).join(': ');
+    status.textContent = [now === 'ok' && file ? `코드에 근거 있음 (${file})` : MARK_TEXT[now], text].filter(Boolean).join(': ');
   };
   area.oninput = () => { fit(area); paint(area.value.trim() ? 'check' : 'empty', ''); };
   paint(mark, mark === 'ok' ? `“${quote}”` : note);
@@ -124,7 +124,7 @@ function showCards(data) {
     return item;
   });
   const values = (fields) => Object.fromEntries(fields.map(([key, f]) => [key, f.get()]));
-  const message = el('p', { className: 'hint' }, data.exists ? '이미 등록한 프로젝트입니다. 저장하면 지금 카드를 바꿉니다.' : 'README와 비교해 틀린 내용을 고친 뒤 승인하세요.');
+  const message = el('p', { className: 'hint' }, data.exists ? '이미 등록한 프로젝트입니다. 저장하면 지금 카드를 바꿉니다.' : data.files.length > 0 ? '틀린 내용을 고친 뒤 승인하세요. 코드에 있어도 내가 하지 않은 일이면 그 카드를 빼세요.' : 'README와 비교해 틀린 내용을 고친 뒤 승인하세요.');
   message.setAttribute('aria-live', 'polite');
   let confirmed = false;
   const saveButton = el('button', { type: 'button', className: 'primary', textContent: '승인하고 카드 저장' });
@@ -142,6 +142,8 @@ function showCards(data) {
   $('cards').replaceChildren(
     el('p', {}, el('a', { href: data.url, target: '_blank', rel: 'noopener', textContent: data.url }), data.cached ? ' (저장된 결과)' : '',
       data.cut ? ' README가 길어 앞부분만 읽었습니다.' : ''),
+    data.files.length > 0 ? el('details', { className: 'kind' }, el('summary', { textContent: `함께 읽은 코드 ${data.files.length}개` }),
+      ...data.files.map((f) => el('p', { textContent: `${f.path}${f.cut ? ' (앞부분만)' : ''}` }))) : null,
     name.box, role.box, ...info.map(([, f]) => f.box), ...cards.map((c) => c.box),
     el('div', { className: 'actions' }, saveButton, message));
   $('cards').hidden = false;
@@ -150,7 +152,8 @@ function showCards(data) {
 
 $('import').onsubmit = (event) => {
   event.preventDefault();
-  busy($('load-repo'), 'README 읽는 중…', async () => showCards(await request('/api/import', { url: $('repo').value })));
+  const code = $('read-code').checked;
+  busy($('load-repo'), code ? '코드 읽는 중…' : 'README 읽는 중…', async () => showCards(await request('/api/import', { url: $('repo').value, code })));
 };
 
 // 링크와 캡처를 글로 바꿔 공고 칸에 넣기

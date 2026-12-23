@@ -33,8 +33,10 @@
       <h2 id="import-title">내 프로젝트 추가</h2>
       <form id="import" class="actions">
         <input id="repo" type="text" inputmode="url" autocomplete="off" aria-label="GitHub 저장소 주소" placeholder="https://github.com/이름/저장소">
-        <button type="submit" id="load-repo">README로 카드 만들기</button>
+        <button type="submit" id="load-repo">카드 만들기</button>
+        <label class="option"><input id="read-code" type="checkbox"> 코드도 읽기</label>
       </form>
+      <p class="hint">README를 읽어 카드 초안을 만듭니다. README가 짧으면 '코드도 읽기'를 켜세요. 주요 파일을 12개까지 함께 읽고, 시간이 더 걸립니다. 읽은 내용은 Claude로 보내며, 코드 속 비밀값과 연락처는 가립니다.</p>
       <div id="cards" class="cards" hidden></div>
     </section>
 

@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { createApp } from '../lib/app.js';
 import { parseExperience } from '../lib/experience.js';
 import { cleanReadme, parseRepo, readRepo } from '../lib/github.js';
+import { MAX_FILES, cleanFiles, hideSecrets, pickFiles } from '../lib/code.js';
 import { checkField } from '../lib/import.js';
 
 test('GitHub 저장소 주소만 받는다', () => {
@@ -37,6 +38,55 @@ test('저장소가 없거나 한도를 넘으면 이유를 알린다', async () 
   const read = (status) => readRepo({ owner: 'a', repo: 'b' }, { fetchFn: async () => new Response('{}', { status }) });
   await assert.rejects(read(404), /README/);
   await assert.rejects(read(403), /한도/);
+});
+
+test('읽을 코드를 여러 폴더에서 고르고, 비밀값과 데이터 파일은 뺀다', () => {
+  const blob = (path, size = 1000) => ({ path, size, type: 'blob', mode: '100644' });
+  const skipped = ['.env', '.github/a.js', 'node_modules/a/index.js', 'config/secrets.py', 'api_key.py', 'js/app.min.js', 'js/recipes-data.js', 'a.png', 'dist/app.js'].map((p) => blob(p));
+  const picked = pickFiles([...skipped, blob('big.js', 900000), blob('package.json'), blob('web/view.js'), blob('tests/a.test.js'), blob('tests/b.test.js'),
+    ...Array.from({ length: 30 }, (_, i) => blob(`src/f${i}.py`, 5000))]);
+  assert.equal(picked.length, MAX_FILES);
+  assert.ok(picked.includes('package.json') && picked.includes('web/view.js'));
+  assert.equal(picked.filter((p) => p.startsWith('tests/')).length, 1);
+  assert.ok(!picked.includes('big.js') && !skipped.some((s) => picked.includes(s.path)));
+});
+
+test('코드 속 비밀값과 연락처를 가리고 보통 코드는 남긴다', () => {
+  const fake = `${'Ab1'.repeat(12)}`;
+  for (const bad of [`const x = "${fake}";`, "API_KEY = 'abcd1234'", '"password": "qwer1234"', 'https://a.com/x?serviceKey=abc%2Bdef12345', 'mail me@site.co.kr', '010-1234-5678', `https://discord.com/api/webhooks/1/${fake}`]) {
+    const hidden = hideSecrets(bad);
+    assert.match(hidden, /\[가림\]/, bad);
+    assert.ok(!/Ab1Ab1|abcd1234|qwer1234|def12345|site\.co|5678/.test(hidden), hidden);
+  }
+  const normal = 'const token = process.env.TOKEN; // 키는 서버에서만 읽는다\nfunction recommend_recipes_by_ingredients_in_fridge() {}';
+  assert.equal(hideSecrets(normal), normal);
+  assert.deepEqual(cleanFiles([{ path: 'a.js', text: 'x'.repeat(5000) }, { path: 'b.js', text: 'a\nb' }]).map((f) => f.path), ['b.js']);
+});
+
+test('코드의 근거는 기술과 한 일에만 인정한다', () => {
+  const files = [{ path: 'a.py', text: 'cache.save(result)  # 40% 이상' }];
+  const check = (name, value, quote) => checkField({ value, quote }, '앱', { name, files });
+  assert.deepEqual([check('한 일', '결과를 저장함', 'cache.save(result)').mark, check('한 일', '결과를 저장함', 'cache.save(result)').file], ['ok', 'a.py']);
+  assert.equal(check('결과', '빨라짐', 'cache.save(result)').mark, 'red');
+  assert.equal(check('한 일', '90% 줄임', 'cache.save(result)').mark, 'red');
+  assert.equal(check('한 일', '저장함', '없는 코드').mark, 'red');
+});
+
+test('코드를 읽을 때만 파일을 부르고, README가 없어도 된다', async () => {
+  const urls = [];
+  const fetchFn = async (url) => {
+    urls.push(url);
+    if (url.endsWith('/readme')) return new Response('', { status: 404 });
+    if (url.endsWith('/languages')) return Response.json({ Python: 1 });
+    if (url.includes('/git/trees/')) return Response.json({ tree: [{ path: '폴더/main.py', size: 10, type: 'blob', mode: '100644' }] });
+    return new Response('print(1)');
+  };
+  const { files, readme } = await readRepo({ owner: 'a', repo: 'b' }, { fetchFn, code: true });
+  assert.deepEqual([readme, files], ['', [{ path: '폴더/main.py', text: 'print(1)', cut: false }]]);
+  assert.ok(urls.every((u) => /^https:\/\/(api\.github\.com|raw\.githubusercontent\.com)\//.test(u)));
+  urls.length = 0;
+  await assert.rejects(readRepo({ owner: 'a', repo: 'b' }, { fetchFn }), /README/);
+  assert.equal(urls.length, 2);
 });
 
 let server, base, experience, dataRoot;

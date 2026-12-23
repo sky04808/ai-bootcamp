@@ -105,11 +105,11 @@ export function createApp({ root, call, fetchFn, fetchPage, dataRoot = root, exp
       return deleted;
     },
 
-    // GitHub README로 카드 초안을 만든다. 아직 저장하지 않는다
-    async 'POST /api/import'({ url, fresh }) {
+    // GitHub README로 카드 초안을 만든다. code면 주요 코드도 읽는다. 아직 저장하지 않는다
+    async 'POST /api/import'({ url, code, fresh }) {
       const repo = parseRepo(url);
       if (!repo) throw new UserError('GitHub 저장소 주소를 넣어 주세요. 예: https://github.com/이름/저장소');
-      const source = await readRepo(repo, { fetchFn, signal: AbortSignal.timeout(20000) }).catch((error) => {
+      const source = await readRepo(repo, { fetchFn, signal: AbortSignal.timeout(20000), code: code === true }).catch((error) => {
         throw new UserError(error.name === 'Error' ? error.message : 'GitHub에 연결하지 못했습니다.', 502);
       });
       const draft = await cached('import', [repo.url, source], fresh === true, () =>
@@ -117,7 +117,7 @@ export function createApp({ root, call, fetchFn, fetchPage, dataRoot = root, exp
       const place = await findPlace(experience, repo);
       const id = randomUUID();
       imports.set(id, repo);
-      return { id, url: repo.url, cut: source.cut, exists: place.exists, ...draft };
+      return { id, url: repo.url, cut: source.cut, files: source.files.map(({ path, cut }) => ({ path, cut })), exists: place.exists, ...draft };
     },
 
     // 사람이 승인한 카드만 저장한다. 이미 있는 프로젝트는 한 번 더 확인받고 바꾼다
