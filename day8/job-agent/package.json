@@ -1,0 +1,11 @@
+{
+  "name": "job-agent",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "judge": "node --env-file-if-exists=../../day7/deadline-app/.env --env-file-if-exists=.env judge.js",
+    "check": "node --env-file-if-exists=../../day7/deadline-app/.env --env-file-if-exists=.env check-samples.js",
+    "test": "node --test"
+  }
+}

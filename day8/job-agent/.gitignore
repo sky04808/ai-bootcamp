@@ -1,0 +1,8 @@
+# API 키
+.env
+.env.*
+!.env.example
+# 실제 채용공고와 저장한 자기소개서 초안
+postings/
+drafts/
+node_modules/
