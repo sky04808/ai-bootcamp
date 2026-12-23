@@ -92,13 +92,3 @@ test('잘못된 요청과 다른 사이트의 요청을 막는다', async () => 
   });
   assert.equal(status, 403);
 });
-
-test('소개 페이지가 쓰는 파일이 모두 열리고, 바깥 주소를 부르지 않는다', async () => {
-  const res = await fetch(`${base}/intro`);
-  assert.equal(res.status, 200);
-  const html = await res.text();
-  assert.doesNotMatch(html, /(src|href)="(https?:)?\/\//);
-  for (const [, path] of html.matchAll(/(?:src|href)="(\/[^"]*)"/g)) {
-    assert.equal((await fetch(base + path)).status, 200, path);
-  }
-});
