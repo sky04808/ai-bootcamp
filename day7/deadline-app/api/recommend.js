@@ -1,5 +1,5 @@
 // Vercel 서버리스 함수: POST /api/recommend
-// 브라우저 대신 Claude API를 부른다. API 키는 이 서버 코드에서만 읽는다.
+// 브라우저 대신 Gemini API를 부른다. API 키는 이 서버 코드에서만 읽는다.
 import { recommend } from '../lib/agent.js';
 import { cleanDeadlines } from '../lib/validate.js';
 import { createRateLimiter } from '../lib/rate-limit.js';
@@ -30,9 +30,9 @@ export default async function handler(req, res) {
   const { deadlines, error } = cleanDeadlines(body?.deadlines);
   if (error) return res.status(400).json({ error });
 
-  const apiKey = process.env.ANTHROPIC_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    console.error('ANTHROPIC_API_KEY 환경 변수가 없습니다.');
+    console.error('GEMINI_API_KEY 환경 변수가 없습니다.');
     return res.status(500).json({ error: '서버 설정이 끝나지 않았어요. 관리자에게 알려 주세요.' });
   }
 

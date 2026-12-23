@@ -28,4 +28,4 @@ disable-model-invocation: true
 
 표 아래에 다음을 적는다.
 - 높음 항목이 몇 개인지. 키가 공개된 적이 있으면 커밋에서 지우는 것으로는 부족하므로 **즉시 폐기하고 새로 발급**하라고 맨 앞에 쓴다.
-- 코드로 확인할 수 없어 사람이 직접 봐야 하는 것 (Claude Console 사용 한도, Vercel 환경 변수, Supabase RLS).
+- 코드로 확인할 수 없어 사람이 직접 봐야 하는 것 (AI API 콘솔의 사용 한도와 무료/유료 등급, Vercel 환경 변수, Supabase RLS).
