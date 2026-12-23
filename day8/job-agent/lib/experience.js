@@ -32,7 +32,7 @@ export function parseExperience(markdown, fileName = '') {
       problems.push(`${fileName}: 형식에 맞지 않는 줄 "${line.slice(0, 40)}"`);
     }
   }
-  if (!project) return { project, approved: false, cards: [], problems: [`${fileName}: "# 프로젝트 이름"이 없음`], blanks };
+  if (!project) return { project, state: '', approved: false, cards: [], problems: [`${fileName}: "# 프로젝트 이름"이 없음`], blanks };
 
   const letters = new Set(sections.slice(1).map((s) => s.id[0]));
   if (letters.size !== 1) problems.push(`${fileName}: 카드 번호는 한 가지 영문자로 시작해야 함`);
@@ -55,7 +55,7 @@ export function parseExperience(markdown, fileName = '') {
     const shown = Object.entries(fields).filter(([name, value]) => value && name !== '상태' && name !== '출처');
     return { id, project, source, title, text: [title, ...shown.map(([name, value]) => `${name}: ${value}`)].join('\n') };
   });
-  return { project, approved: state.startsWith('승인'), cards, problems, blanks };
+  return { project, state, approved: state.startsWith('승인'), cards, problems, blanks };
 }
 
 /** 폴더의 카드를 모두 읽는다. 승인하지 않은 파일은 includeDraft일 때만 쓴다 */

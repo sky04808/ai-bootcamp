@@ -6,6 +6,7 @@ import { judgePosting } from './agent.js';
 import { classify } from './judge.js';
 import { MAX_IMAGES, readCapture, readImage } from './capture.js';
 import { LinkError, readLink } from './link.js';
+import { listProjects, turnOff, turnOn } from './projects.js';
 import { parseRepo, readRepo } from './github.js';
 import { draftCards, findPlace, saveCards, toMarkdown } from './import.js';
 import { DEFAULT_QUESTION, checkSentence, countMarks, draftToText, findMissingTech, saveDraft, writeDraft } from './draft.js';
@@ -81,12 +82,18 @@ export function createApp({ root, call, fetchFn, fetchPage, dataRoot = root, exp
 
   const api = {
     async 'GET /api/info'() {
-      const { cards, drafts, problems } = await loadExperiences(experience);
-      const projects = [...new Set(cards.map((c) => c.project))]
-        .map((name) => ({ name, count: cards.filter((c) => c.project === name && !c.id.endsWith('0')).length }));
+      const { problems } = await loadExperiences(experience);
+      const { projects, off } = await listProjects(experience);
       const names = (await readdir(at('samples/'))).filter((n) => n.endsWith('.md')).sort();
       const samples = await Promise.all(names.map((n) => readFile(at(`samples/${n}`), 'utf8')));
-      return { projects, drafts, problems, samples };
+      return { projects, off, problems, samples };
+    },
+
+    // 프로젝트를 분석에서 빼거나 다시 넣는다. 파일은 지우지 않는다
+    async 'POST /api/project'({ file, on, confirmed }) {
+      const moved = on === true ? await turnOn(experience, file, { confirmed: confirmed === true }) : await turnOff(experience, file);
+      if (!moved) throw new UserError('프로젝트를 찾을 수 없습니다. 화면을 새로고침해 주세요.', 404);
+      return moved;
     },
 
     // GitHub README로 카드 초안을 만든다. 아직 저장하지 않는다
@@ -146,7 +153,7 @@ export function createApp({ root, call, fetchFn, fetchPage, dataRoot = root, exp
       if (posting.length > 20000) throw new UserError('공고는 20,000자까지 넣을 수 있습니다.');
       const { cards, problems } = await loadExperiences(experience);
       if (problems.length > 0) throw new UserError(`경험 카드를 고쳐야 합니다. ${problems[0]}`);
-      if (cards.length === 0) throw new UserError('승인한 경험 카드가 없습니다.');
+      if (cards.length === 0) throw new UserError('등록된 내 프로젝트가 없습니다. 먼저 프로젝트를 추가하세요.');
       const result = await cached('judge', [posting, cards], fresh === true, () =>
         judgePosting({ posting, cards, call, signal: AbortSignal.timeout(120000) }));
       const id = randomUUID();

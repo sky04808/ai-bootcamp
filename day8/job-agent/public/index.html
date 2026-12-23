@@ -14,11 +14,20 @@
       <h1>채용공고 맞춤 분석</h1>
       <p>공고의 조건마다 내 프로젝트에서 근거를 찾습니다.</p>
     </div>
-    <ul id="projects" class="projects" aria-label="승인한 경험 카드"></ul>
   </header>
 
   <main>
     <p id="notice" class="notice" role="alert" hidden></p>
+
+    <section aria-labelledby="projects-title">
+      <h2 id="projects-title" tabindex="-1">등록된 내 프로젝트</h2>
+      <p id="projects-hint" class="hint" aria-live="polite"></p>
+      <ul id="projects" class="projects"></ul>
+      <details id="off-box" class="off" hidden>
+        <summary id="off-title"></summary>
+        <ul id="off" class="projects"></ul>
+      </details>
+    </section>
 
     <section aria-labelledby="import-title">
       <h2 id="import-title">내 프로젝트 추가</h2>

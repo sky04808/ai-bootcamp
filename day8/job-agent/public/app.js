@@ -47,6 +47,33 @@ async function busy(button, text, work) {
   button.textContent = label;
 }
 
+// 등록된 내 프로젝트
+function projectView(project, on) {
+  const count = Math.max(project.cards.length - 1, 0); // 첫 카드는 프로젝트 정보다
+  const button = el('button', { type: 'button', className: 'small', textContent: on ? '빼기' : '다시 넣기' });
+  button.setAttribute('aria-label', `${project.name} ${button.textContent}`);
+  const warning = el('p', { className: 'hint' });
+  warning.setAttribute('role', 'status');
+  let confirmed = false;
+  button.onclick = () => busy(button, '옮기는 중…', async () => {
+    const { file, same } = await request('/api/project', { file: project.file, on: !on, confirmed });
+    if (!file) {
+      confirmed = true;
+      warning.textContent = `같은 저장소의 "${same}"이(가) 등록돼 있습니다. 서로 바꾸려면 한 번 더 누르세요.`;
+      return;
+    }
+    await loadInfo();
+    if (results.length > 0) notify('프로젝트가 바뀌었습니다. 아래 결과는 바꾸기 전의 것이니 다시 분석하세요.');
+    else $('projects-title').focus();
+  });
+  return el('li', {},
+    el('details', {},
+      el('summary', {}, el('strong', { textContent: project.name }), el('span', { className: 'kind', textContent: ` 경험 ${count}개 · ${project.state || '상태 없음'}${project.approved ? '' : ' (분석에 쓰지 않음)'}${on ? '' : ` · ${project.file}`}` })),
+      ...project.cards.map((card) => el('div', { className: 'item' }, ...card.text.split('\n').map((text, i) =>
+        (i === 0 ? el('strong', { textContent: card.id.endsWith('0') ? text : `${card.id}. ${text}` }) : el('p', { textContent: text })))))),
+    button, warning);
+}
+
 // GitHub README로 카드 만들기
 const MARK_TEXT = { ok: 'README에 근거 있음', red: '근거 없음', empty: '비어 있음', write: '직접 쓰기', check: '내가 고침', named: 'AI가 붙인 이름' };
 
@@ -92,7 +119,7 @@ function showCards(data) {
       message.textContent = '지금 등록된 카드를 이 내용으로 바꿉니다. 바꾸려면 한 번 더 누르세요. 예전 카드는 cache/backup에 남깁니다.';
       return;
     }
-    $('cards').replaceChildren(el('p', { textContent: `저장했습니다: experience/${saved}. 다음 분석부터 이 카드를 씁니다.` }));
+    $('cards').replaceChildren(el('p', { textContent: `저장했습니다: experience/${saved}. 위의 등록된 내 프로젝트에 들어갔고, 다음 분석부터 씁니다.` }));
     await loadInfo();
   });
   $('cards').replaceChildren(
@@ -187,6 +214,7 @@ const titleOf = (text) => text.split('\n').map((l) => l.replace(/^#+\s*/, '').tr
 async function judgeAll() {
   const texts = [...document.querySelectorAll('.posting textarea')].map((a) => a.value.trim()).filter(Boolean);
   if (texts.length === 0) throw new Error('공고 내용을 넣어 주세요.');
+  if ($('projects').children.length === 0) throw new Error('등록된 내 프로젝트가 없습니다. 먼저 프로젝트를 추가하세요.');
   results = [];
   $('draft').hidden = true;
   const failed = [];
@@ -379,7 +407,13 @@ window.onresize = () => document.querySelectorAll('.sentence textarea, .field te
 async function loadInfo() {
   const info = await request('/api/info');
   samples = info.samples;
-  $('projects').replaceChildren(...info.projects.map((p) => el('li', { textContent: `${p.name} · 경험 ${p.count}개` })));
+  $('projects').replaceChildren(...info.projects.map((p) => projectView(p, true)));
+  $('projects-hint').textContent = info.projects.length > 0
+    ? '공고를 분석할 때 이 프로젝트에서 근거를 찾습니다. 이름을 누르면 내용이 보입니다.'
+    : '등록된 프로젝트가 없습니다. 아래에 GitHub 주소를 넣어 먼저 프로젝트를 추가하세요.';
+  $('off').replaceChildren(...info.off.map((p) => projectView(p, false)));
+  $('off-title').textContent = `빼 둔 프로젝트 ${info.off.length}개`;
+  $('off-box').hidden = info.off.length === 0;
   if (info.problems.length > 0) notify(`경험 카드를 고쳐야 합니다: ${info.problems.join(', ')}`);
 }
 
