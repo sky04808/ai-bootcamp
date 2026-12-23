@@ -5,4 +5,6 @@
 # 실제 채용공고와 저장한 자기소개서 초안
 postings/
 drafts/
+# 다시 쓰려고 저장한 AI 결과
+cache/
 node_modules/
