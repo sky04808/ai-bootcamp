@@ -18,6 +18,12 @@ const FILES = {
   '/': ['index.html', 'text/html'],
   '/style.css': ['style.css', 'text/css'],
   '/app.js': ['app.js', 'text/javascript'],
+  '/fonts/PretendardVariable.woff2': ['fonts/PretendardVariable.woff2', 'font/woff2'],
+  '/intro': ['intro/index.html', 'text/html'],
+  '/intro/intro.css': ['intro/intro.css', 'text/css'],
+  '/intro/intro.js': ['intro/intro.js', 'text/javascript'],
+  '/intro/engine/scrollcraft.css': ['intro/engine/scrollcraft.css', 'text/css'],
+  '/intro/engine/scrollcraft.js': ['intro/engine/scrollcraft.js', 'text/javascript'],
 };
 const HEADERS = {
   'content-security-policy': "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
