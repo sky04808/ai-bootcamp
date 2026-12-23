@@ -2,6 +2,8 @@
 
 마감 목록에서 오늘 먼저 할 일 3개를 AI가 골라 이유와 함께 강조 표시하는 웹앱입니다.
 
+배포 주소: https://deadline-app-six.vercel.app
+
 ## 구조
 
 ```
@@ -52,6 +54,8 @@ node --test
 진짜 API 대신 가짜 응답을 써서 키와 비용이 들지 않습니다.
 
 ## 배포 (Vercel)
+
+`main`에 병합하면 Vercel이 자동으로 다시 배포합니다. 처음부터 새로 만들 때는 다음 순서로 합니다.
 
 1. Vercel에서 이 저장소를 가져오고 **Root Directory**를 `day7/deadline-app`으로 정합니다.
 2. Settings > Environment Variables에 `GEMINI_API_KEY`를 추가합니다.
