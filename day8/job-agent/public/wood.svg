@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" preserveAspectRatio="none">
+  <filter id="grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency=".0012 .13" numOctaves="4" seed="11"/>
+    <feColorMatrix values="0 0 0 0 .58  0 0 0 0 .36  0 0 0 0 .16  1.5 0 0 0 -.55"/>
+  </filter>
+  <rect width="1600" height="1000" fill="#f5e6cd"/>
+  <rect width="1600" height="1000" filter="url(#grain)" opacity=".34"/>
+  <path d="M0 250h1600M0 500h1600M0 750h1600M180 0v250M1440 250v250M120 500v250M1330 750v250" stroke="#a87b48" stroke-opacity=".22" stroke-width="1.5"/>
+</svg>

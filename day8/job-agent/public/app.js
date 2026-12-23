@@ -40,12 +40,10 @@ function notify(message = '') {
 async function busy(button, text, work) {
   const label = button.textContent;
   button.disabled = true;
-  button.ariaBusy = 'true';
   button.textContent = text;
   notify();
   try { await work(); } catch (error) { notify(error.message); }
   button.disabled = false;
-  button.ariaBusy = null;
   button.textContent = label;
 }
 
@@ -65,7 +63,7 @@ function projectView(project, on) {
       return;
     }
     await loadInfo();
-    if (results.length > 0) notify('프로젝트가 바뀌었습니다. 아래 결과는 바꾸기 전의 것이니 다시 분석하세요.');
+    if (results.length > 0) notify('프로젝트가 바뀌었습니다. 지금 보이는 결과는 바꾸기 전의 것이니 다시 분석하세요.');
     else $('projects-title').focus();
   });
   const remove = on ? null : el('button', { type: 'button', className: 'small danger', textContent: '완전히 지우기' });
@@ -138,11 +136,11 @@ function showCards(data) {
       message.textContent = '지금 등록된 카드를 이 내용으로 바꿉니다. 바꾸려면 한 번 더 누르세요. 예전 카드는 cache/backup에 남깁니다.';
       return;
     }
-    $('cards').replaceChildren(el('p', { textContent: `저장했습니다: experience/${saved}. '등록된 내 프로젝트'에 들어갔고, 다음 분석부터 씁니다.` }));
+    $('cards').replaceChildren(el('p', { textContent: `저장했습니다: experience/${saved}. '등록된 내 프로젝트'에 들어갔고, 다음 분석부터 씁니다.` }),
+      el('a', { href: '#top', textContent: '공고 넣으러 가기' }));
     await loadInfo();
   });
   $('cards').replaceChildren(
-    el('h2', { textContent: '경험 카드 초안' }),
     el('p', {}, el('a', { href: data.url, target: '_blank', rel: 'noopener', textContent: data.url }), data.cached ? ' (저장된 결과)' : '',
       data.cut ? ' README가 길어 앞부분만 읽었습니다.' : ''),
     data.files.length > 0 ? el('details', { className: 'kind' }, el('summary', { textContent: `함께 읽은 코드 ${data.files.length}개` }),
@@ -186,10 +184,13 @@ async function sliceImage(file) {
 /** 비어 있는 공고 칸이 있으면 거기에, 없으면 새 칸에 넣는다 */
 function fillPosting(text) {
   const empty = [...document.querySelectorAll('.posting textarea')].find((a) => !a.value.trim());
-  if (empty) empty.value = text; else addPosting(text);
-  const area = empty ?? [...document.querySelectorAll('.posting textarea')].at(-1);
-  area.closest('.posting').scrollIntoView({ block: 'center', behavior: 'smooth' });
-  area.focus({ preventScroll: true });
+  if (empty) empty.value = text;
+  showPosting(empty ?? addPosting(text));
+}
+function showPosting(area) {
+  $('input').hidden = false;
+  $('input').scrollIntoView({ behavior: 'smooth' });
+  area?.focus({ preventScroll: true });
 }
 const hasRoom = () => {
   const areas = [...document.querySelectorAll('.posting textarea')];
@@ -226,13 +227,16 @@ $('link').onsubmit = (event) => {
 
 // 공고 넣기
 function addPosting(text = '') {
-  if ($('postings').children.length >= MAX_POSTINGS) return notify(`공고는 한 번에 ${MAX_POSTINGS}개까지 넣을 수 있습니다.`);
+  if ($('postings').children.length >= MAX_POSTINGS) return void notify(`공고는 한 번에 ${MAX_POSTINGS}개까지 넣을 수 있습니다.`);
   const area = el('textarea', { value: text, placeholder: '공고의 자격 요건과 우대 사항이 들어가게 붙여 넣으세요.' });
   area.setAttribute('aria-label', '공고 내용');
   const box = el('div', { className: 'posting' },
     el('div', {}, '공고', el('button', { type: 'button', className: 'small', textContent: '지우기', onclick: () => box.remove() })), area);
-  return $('postings').append(box);
+  $('postings').append(box);
+  return area;
 }
+/** 공고가 하나라도 있을 때만 공고 칸을 보여 준다 */
+new MutationObserver(() => { $('input').hidden = $('postings').children.length === 0; }).observe($('postings'), { childList: true });
 const titleOf = (text) => text.split('\n').map((l) => l.replace(/^#+\s*/, '').trim()).find(Boolean) ?? '';
 
 async function judgeAll() {
@@ -275,7 +279,7 @@ function showMissing() {
 
 /** weak: 조건을 직접 채우지는 못하는 관련 경험 */
 const evidenceView = (e, weak = false) => {
-  const line = el('p', { className: weak ? 'evidence weak' : 'evidence' }, `${weak ? '관련 경험 ' : ''}${e.card} ${e.project} `, el('mark', { textContent: e.quote }), ' ');
+  const line = el('p', { className: weak ? 'evidence weak' : 'evidence' }, `${weak ? '관련 경험 ' : ''}${e.card} ${e.project}: “${e.quote}” `);
   if (e.source?.startsWith('https://github.com/')) line.append(el('a', { href: e.source, target: '_blank', rel: 'noopener', textContent: 'GitHub 보기' }));
   return line;
 };
@@ -313,20 +317,12 @@ function requirementView(result, r, index) {
       r.status === '확인 필요' || r.answered ? answerView(result, r, index) : null));
 }
 
-/** 조건 하나를 칸 하나로 보여 준다. 개수는 옆에 글로도 있어 화면 낭독기에서는 건너뛴다 */
-const stripView = (requirements) => {
-  const strip = el('span', { className: 'strip' }, ...requirements.map((r) =>
-    el('i', { className: `${TONE[r.status]}${r.kind === '필수' ? '' : ' extra'}`, title: `${r.kind} · ${r.status}: ${r.requirement}` })));
-  strip.setAttribute('aria-hidden', 'true');
-  return strip;
-};
-
 /** 조건 목록. 펼친 상태를 기억해, 답을 눌러 다시 그려도 접히지 않게 한다 */
 function detailsView(result) {
   const count = (status) => result.requirements.filter((r) => r.status === status).length;
   const box = el('details', { open: result.open ?? false },
-    el('summary', {}, stripView(result.requirements),
-      el('span', { textContent: `조건 ${result.requirements.length}개: 충족 ${count('충족')}, 확인 필요 ${count('확인 필요')}, 부족 ${count('부족')}` })),
+    el('summary', {}, el('span', { textContent: `조건 ${result.requirements.length}개` }), ...['충족', '확인 필요', '부족'].map((status) =>
+      el('span', { className: `count ${TONE[status]}` }, `${status} `, el('b', { textContent: count(status) })))),
     ...result.requirements.map((r, i) => requirementView(result, r, i)));
   box.ontoggle = () => { result.open = box.open; };
   return box;
@@ -488,16 +484,29 @@ async function save() {
   $('save').dataset.confirmed = 'yes';
 }
 
-$('add').onclick = () => addPosting();
+$('add').onclick = () => showPosting([...document.querySelectorAll('.posting textarea')].find((a) => !a.value.trim()) ?? addPosting());
 $('judge').onclick = () => busy($('judge'), '분석 중…', judgeAll);
 $('save').onclick = () => {
   $('save').disabled = true;
   notify();
   save().catch((error) => notify(error.message)).finally(() => { $('save').disabled = false; });
 };
-$('load-samples').onclick = () => { $('postings').replaceChildren(); samples.forEach((text) => addPosting(text)); };
+$('load-samples').onclick = () => { $('postings').replaceChildren(); samples.forEach((text) => addPosting(text)); showPosting(); };
 
 window.onresize = () => document.querySelectorAll('.sentence textarea, .field textarea').forEach(fit);
+
+/** 첫 화면: 등록된 프로젝트가 없으면 프로젝트부터, 있으면 공고부터 묻는다 */
+function showStart({ projects, off }) {
+  const first = projects.length === 0;
+  for (const id of ['ask-posting', 'link', 'chips', 'base-box', 'go-mine', 'add-project']) $(id).hidden = first;
+  $('ask-project').hidden = !first;
+  $('mine').hidden = first && off.length === 0;
+  $('lead').textContent = first
+    ? 'GitHub 주소를 넣으면 경험 카드 초안을 만듭니다. 한 번 등록하면 다음부터는 공고만 넣으면 됩니다.'
+    : '공고의 조건마다 내 프로젝트에서 근거를 찾아 지원할 만한지 알려 드립니다.';
+  if (first) $('lead').after($('import-box')); else $('add-project').append($('import-box'));
+  $('base').replaceChildren(...projects.map((p) => el('li', {}, el('a', { href: '#mine', textContent: p.name }))));
+}
 
 async function loadInfo() {
   const info = await request('/api/info');
@@ -505,12 +514,12 @@ async function loadInfo() {
   $('projects').replaceChildren(...info.projects.map((p) => projectView(p, true)));
   $('projects-hint').textContent = info.projects.length > 0
     ? '공고를 분석할 때 이 프로젝트에서 근거를 찾습니다. 이름을 누르면 내용이 보입니다.'
-    : '등록된 프로젝트가 없습니다. 아래에 GitHub 주소를 넣어 먼저 프로젝트를 추가하세요.';
+    : '등록된 프로젝트가 없습니다. 위에 GitHub 주소를 넣거나, 빼 둔 프로젝트를 다시 넣으세요.';
+  showStart(info);
   $('off').replaceChildren(...info.off.map((p) => projectView(p, false)));
   $('off-title').textContent = `빼 둔 프로젝트 ${info.off.length}개`;
   $('off-box').hidden = info.off.length === 0;
   if (info.problems.length > 0) notify(`경험 카드를 고쳐야 합니다: ${info.problems.join(', ')}`);
 }
 
-addPosting();
 loadInfo().catch((error) => notify(error.message));

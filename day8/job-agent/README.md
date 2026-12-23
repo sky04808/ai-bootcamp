@@ -26,7 +26,7 @@
 **순서**
 1. `claude auth status`로 로그인되어 있는지 확인합니다. 아니면 `claude auth login`을 실행합니다.
 2. 이 폴더(`day8/job-agent`)에서 `npm start`를 실행합니다.
-3. http://localhost:3100 을 엽니다. 스크롤하며 보는 소개 페이지는 http://localhost:3100/intro 입니다. 끝낼 때는 터미널에서 Ctrl+C를 누릅니다.
+3. http://localhost:3100 을 엽니다. 끝낼 때는 터미널에서 Ctrl+C를 누릅니다.
 
 처음이라면 **가상 공고 넣기**를 누른 뒤 **분석하기**를 눌러 보세요. `experience/`에는 만든 사람의 카드가 들어 있습니다. 내 것으로 쓰려면 화면에서 **빼기**를 누르고 내 GitHub 주소를 넣으면 됩니다.
 
@@ -61,7 +61,6 @@ npm run check    # 가상 공고 4개를 진짜 AI로 판단해 예상 답과 �
 | `lib/link.js`, `lib/html.js`, `lib/capture.js` | 공고 링크와 캡처 읽기 |
 | `lib/claude.js`, `lib/gemini.js` | AI 부르기 (Gemini는 터미널 명령에서만 쓰는 예비) |
 | `public/` | 화면. 글꼴은 Pretendard ([SIL OFL 1.1](public/fonts/LICENSE.txt)) |
-| `public/intro/` | 소개 페이지. 스크롤 엔진은 [scroll-craft](https://github.com/nateherkai/scroll-craft) ([MIT](public/intro/engine/LICENSE.txt)) |
 | `experience/` | 승인한 경험 카드 (Markdown). 뺀 카드는 `off/`로 옮김 |
 | `samples/` | 가상 공고와 예상 답 |
 
