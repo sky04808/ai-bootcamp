@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>김성현 자기소개</title>
-<meta name="claude:search" content="컴퓨터공학과 학생 개발자 김성현의 자기소개 페이지입니다. 어두운 첫 화면에서 이름이 해독되듯 나타나고, 그 둘레를 기술들이 궤도를 그리며 돕니다. 두 프로젝트 카드를 누르면 색이 퍼지는 전환과 함께 각 프로젝트의 소개 페이지로 넘어갑니다. 궤도의 Git을 누르면 GitHub로 이동하는 인터랙티브 개발자 포트폴리오 홈페이지입니다.">
+<meta name="claude:search" content="컴퓨터공학과 학생 개발자 김성현의 자기소개 페이지입니다. 어두운 첫 화면에서 이름이 해독되듯 나타나고, 그 둘레를 기술들이 궤도를 그리며 돕니다. 두 프로젝트 카드를 누르면 색이 퍼지는 전환과 함께 각 프로젝트의 소개 페이지로 넘어갑니다. 아래에는 AI 부트캠프에서 만든 다섯 가지를 GitHub 링크와 함께 카드로 보여 줍니다. 궤도의 Git을 누르면 GitHub로 이동하는 인터랙티브 개발자 포트폴리오 홈페이지입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=IBM+Plex+Mono:wght@500&family=Gaegu:wght@700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="common.css">
@@ -56,6 +56,19 @@
  repeating-radial-gradient(ellipse 160px 14px at 30% 120%,#a9784d 0 6px,#9b6a42 6px 11px,#ae7f55 11px 15px),
  #a3724a;border-top:1px solid #7a4f2f;box-shadow:0 -10px 24px -12px rgba(74,48,26,.45)}
 .replay{top:26px!important}
+/* 부트캠프 결과물: 최종 프로젝트는 한 줄 전체, 나머지는 두 칸씩 */
+.camp{background:#f6f1e7;color:#3b2a1e;color-scheme:light}
+.camp .lead{color:#6e5b4a}
+.bcs{display:grid;grid-template-columns:repeat(2,1fr);gap:22px;list-style:none;margin:0;padding:0}
+.bc{display:flex;flex-direction:column;background:#fbf7ef;border:1px solid #dccbb2;border-radius:22px;padding:24px 28px 18px;box-shadow:0 22px 40px -26px rgba(74,48,26,.55)}
+.bc.main{grid-column:1/-1}
+.bc small{font-size:14px;font-weight:700;color:var(--c)}
+.bc h3{font-size:clamp(21px,2.2vw,26px);line-height:1.3;letter-spacing:-.02em;margin:6px 0 8px}
+.bc.main h3{font-size:clamp(26px,3vw,34px)}
+.bc p{color:#6e5b4a;margin:0 0 10px;max-width:60ch}
+.bc .go2{display:flex;flex-wrap:wrap;gap:0 22px;margin-top:auto}
+.bc .go2 a{display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:var(--c);text-underline-offset:4px}
+@media(max-width:700px){.bcs{grid-template-columns:1fr}.bc{padding:20px 20px 14px}}
 /* 처음 등장 */
 .boot .core h1,.boot .core .hi,.boot .core .say,.boot .pj{opacity:0}
 .on .core .hi{animation:up .7s .1s backwards}
@@ -94,6 +107,20 @@
     <a class="pj f" href="fridge.html" data-go="#f3ece0"><em>팀장</em><small>PROJECT 02</small><b>알뜰 냉장고</b><span>웹앱 · 창의도전학기제 수상</span><i class="go" aria-hidden="true">→</i></a>
   </nav>
 </header>
+
+<section class="band camp" id="bootcamp">
+  <div class="wrap">
+    <h2>AI 부트캠프에서 만든 것</h2>
+    <p class="lead">2026년 12월, Claude Code로 8일 동안 만든 것 중 다섯 가지입니다.</p>
+    <ul class="bcs">
+      <li class="bc main rise" style="--c:#4a63c9"><small>최종 프로젝트</small><h3>채용공고 맞춤 분석 Agent</h3><p>공고의 조건마다 내 프로젝트에서 근거를 찾아 주고, 자기소개서 초안까지 만드는 웹앱</p><div class="go2"><a href="https://github.com/sky04808/ai-bootcamp/tree/main/day8/job-agent" aria-label="채용공고 맞춤 분석 Agent GitHub에서 보기">GitHub ↗</a></div></li>
+      <li class="bc rise" style="--c:#34794f"><small>7일차</small><h3>마감 관리</h3><p>오늘 먼저 할 일 3개를 AI가 골라 이유와 함께 보여 주는 웹앱</p><div class="go2"><a href="https://deadline-app-six.vercel.app" aria-label="마감 관리 앱 열기">앱 열기 ↗</a><a href="https://github.com/sky04808/ai-bootcamp/tree/main/day7/deadline-app" aria-label="마감 관리 GitHub에서 보기">GitHub ↗</a></div></li>
+      <li class="bc rise" style="--c:#96591a"><small>6일차</small><h3>Claude Code 자동화 세트</h3><p>커밋 정리, 주간 리포트, 코드 리뷰처럼 반복하는 일을 맡기는 커맨드와 Subagent 모음</p><div class="go2"><a href="https://github.com/sky04808/ai-bootcamp/tree/main/day6" aria-label="Claude Code 자동화 세트 GitHub에서 보기">GitHub ↗</a></div></li>
+      <li class="bc rise" style="--c:#96591a"><small>4일차</small><h3>학사공지 주간 리포트</h3><p>학교 공지를 모아 리포트로 만들고, 내가 승인하면 Discord에 공유하는 도구</p><div class="go2"><a href="https://github.com/sky04808/ai-bootcamp/tree/main/day4" aria-label="학사공지 주간 리포트 GitHub에서 보기">GitHub ↗</a></div></li>
+      <li class="bc rise" style="--c:#34794f"><small>2일차</small><h3>공부일지</h3><p>뽀모도로 타이머로 잰 공부 시간과 그날의 기록을 한곳에 남기는 웹페이지</p><div class="go2"><a href="https://github.com/sky04808/ai-bootcamp/tree/main/day2/%EA%B3%B5%EB%B6%80%EC%9D%BC%EC%A7%80" aria-label="공부일지 GitHub에서 보기">GitHub ↗</a></div></li>
+    </ul>
+  </div>
+</section>
 
 
 
