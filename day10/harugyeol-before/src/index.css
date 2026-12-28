@@ -1,0 +1,62 @@
+@import 'tailwindcss';
+
+/* 하루결의 색과 글꼴. 여기에 정한 이름을 bg-cherry, text-ink처럼 쓴다. */
+@theme {
+  --color-ink: #2a1820;
+  --color-soft: #705c65;
+  --color-line: #eadfe3;
+  --color-cherry: #cf2347;
+  --color-cherry-deep: #ab1636;
+  --color-blush: #ffc9d7;
+  --color-butter: #ffe588;
+  --color-sky: #bcdcfb;
+  --color-pistachio: #d3e8a3;
+
+  --font-sans: 'Pretendard Variable', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-display: 'Gowun Dodum', 'Pretendard Variable', sans-serif;
+  --font-hand: 'Nanum Pen Script', 'Gowun Dodum', cursive;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: #fff;
+  color: var(--color-ink);
+  word-break: keep-all; /* 한글 단어 중간에서 줄이 바뀌지 않게 한다 */
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #1f5fae;
+  outline-offset: 3px;
+}
+
+/* 첫 화면의 물결: 흩어져 있다가 차례로 제자리에 포개진다. */
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(var(--from)) rotate(var(--tilt));
+  }
+}
+
+.band {
+  animation: settle 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: var(--delay);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

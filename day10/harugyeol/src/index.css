@@ -1,0 +1,83 @@
+@import 'tailwindcss';
+
+/* 하루결의 디자인 규칙. 여기에 정한 이름을 bg-pink, text-green처럼 쓴다. */
+@theme {
+  --color-paper: #fff8f3; /* 배경: 따뜻한 오프화이트 */
+  --color-pink: #f6c9d4; /* 메인 */
+  --color-blush: #fdeff2; /* 메인을 아주 옅게 */
+  --color-green: #1f4d3a; /* 포인트 */
+  --color-lime: #d8f07a; /* 강조. 화면마다 한 곳에만 쓴다 */
+  --color-ink: #23302a;
+  --color-soft: #626d67;
+  --color-line: #f0e2dc;
+
+  --font-sans: 'Pretendard Variable', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --radius-card: 24px;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-size: 16px;
+    line-height: 1.6;
+    word-break: keep-all; /* 한글 단어 중간에서 줄이 바뀌지 않게 한다 */
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.25;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-green);
+    outline-offset: 3px;
+  }
+}
+
+/* 카드: 그림자 없이 얇은 테두리만 */
+@utility card {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: #fff;
+  padding: 24px;
+
+  @media (width >= 48rem) {
+    padding: 32px;
+  }
+}
+
+/* 버튼: 알약 모양, 마우스를 올리면 살짝 커진다 */
+@utility pill {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  padding: 0 24px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform 0.15s;
+
+  &:hover {
+    transform: scale(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .pill {
+    transition: none;
+  }
+}
