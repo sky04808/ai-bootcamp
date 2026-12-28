@@ -83,13 +83,16 @@ function makeParts({ position, normal, color, wall, index, ranges, isMore }) {
 // 멀리 있는 묶음은 작은 건물부터 빼고 그린다. 큰 건물은 늘 남는다. 멀리서는 점 하나보다 작아 거의 티가 나지 않는다.
 const FULL = 6 // 이 거리(km)까지는 모두 그린다
 const SHADOW = 3 // 이 거리(km)까지만 채운 집의 그림자를 만든다
-function thinOut(parts, camera) {
+function thinOut(parts, camera, shade) {
   for (const part of parts) {
     const { center, radius } = part.geometry.boundingSphere
     const distance = Math.max(0.1, camera.position.distanceTo(center) - radius)
     // 가까운 묶음부터, 땅보다 먼저 그린다. 뒤에 가려지는 곳은 색을 계산하지 않아도 되어 빨라진다.
-    if (part.mesh) part.mesh.renderOrder = distance - 1000
-    const share = MathUtils.clamp((FULL / distance) ** 1.5, part.isMore ? 0.15 : 0.4, 1)
+    if (part.mesh) {
+      part.mesh.renderOrder = distance - 1000
+      part.mesh.receiveShadow = shade.on
+    }
+    const share = MathUtils.clamp((FULL / distance) ** 1.5, part.isMore ? 0.1 : 0.25, 1)
     part.geometry.setDrawRange(part.start, part.ends[Math.ceil(part.ends.length * share) - 1])
     if (part.mesh) part.mesh.castShadow = !part.isMore || distance < SHADOW
   }
@@ -97,7 +100,7 @@ function thinOut(parts, camera) {
 
 // 대구의 건물. 구별로 재질이 달라 구 영역을 켜면 구마다 밝기가 따로 바뀐다.
 //   zones: 구 영역을 켰는지,  selected: 고른 구의 순서 (없으면 -1)
-export default function Buildings({ night, onState, zones, selected }) {
+export default function Buildings({ shade, night, onState, zones, selected }) {
   const [parts, setParts] = useState([])
   const [none, setNone] = useState(0) // 어느 구에도 들지 않는 건물의 번호. 구 번호는 0부터 none - 1까지
   const calm = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
@@ -112,7 +115,7 @@ export default function Buildings({ night, onState, zones, selected }) {
   useEffect(() => () => materials.forEach((material) => material.dispose()), [materials])
 
   useFrame(({ clock, camera }, delta) => {
-    thinOut(parts, camera)
+    thinOut(parts, camera, shade)
     materials.forEach((material, i) => {
       const light = zones && i < none ? 0.3 + 0.85 * getGlow(i, clock.elapsedTime, selected, calm) : 1
       material.color.setScalar(MathUtils.damp(material.color.r, light, 8, Math.min(delta, 0.05)))

@@ -23,9 +23,9 @@ const [SWAP_X, SWAP_Z] = toMap(SWAP.lon, SWAP.lat)
 const [HOME_X, HOME_Z] = toMap(128.588, 35.843)
 const HOME_SIDE = 10 * Math.SQRT1_2
 const HOME = { position: new Vector3(HOME_X, HOME_SIDE, HOME_Z + HOME_SIDE), target: new Vector3(HOME_X, 0, HOME_Z) }
-// CCTV를 켰을 때 대구 전체를 보는 자리. 평소보다 약 20km 더 높다.
-const [WIDE_X, WIDE_Z] = toMap(128.6, 35.9)
-const WIDE = { position: new Vector3(WIDE_X, 27, WIDE_Z + 21), target: new Vector3(WIDE_X, 0, WIDE_Z) }
+// CCTV를 켰을 때 대구 전체를 보는 자리. 평소보다 20km 넘게 더 높다.
+const [WIDE_X, WIDE_Z] = toMap(128.6, 35.95)
+const WIDE = { position: new Vector3(WIDE_X, 34, WIDE_Z + 27), target: new Vector3(WIDE_X, 0, WIDE_Z) }
 const TOP = { position: new Vector3(SWAP_X, SWAP.height, SWAP_Z + 0.4), target: new Vector3(SWAP_X, 0, SWAP_Z) }
 
 const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2)
