@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.vercel
+.env
+.env.*
+!.env.example
+
+# 내려받은 원본 (npm run data로 다시 받을 수 있음)
+.cache/
+
+# 참고 문서 (에어코리아 기술문서)
+공공데이터/

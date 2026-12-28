@@ -1,0 +1,154 @@
+:root {
+  --night: #101a21;
+  --panel: #182831;
+  --line: #2f434e;
+  --paper: #f3efe4;
+  --soft: #aebdc4;
+  --signal: #f2b33d;
+  --alarm: #ff9a8f;
+  font-family: 'Pretendard Variable', sans-serif;
+  color: var(--paper);
+  background: var(--night);
+  word-break: keep-all;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body, #root, .app { height: 100%; }
+body { overflow: hidden; }
+.app { position: relative; }
+.app > div:first-child { position: absolute !important; inset: 0; touch-action: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+button:disabled { opacity: 0.45; cursor: default; }
+:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+ul { list-style: none; padding: 0; }
+a { color: inherit; }
+[hidden] { display: none !important; }
+
+/* 지구본과 대구 지도가 바뀌는 순간을 가리는 막 */
+.veil { position: absolute; inset: 0; background: #2b3f49; opacity: 0; pointer-events: none; }
+
+header {
+  position: absolute; top: 20px; left: 24px; display: flex; align-items: center; gap: 24px; z-index: 10;
+}
+h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; text-shadow: 0 0 8px var(--night), 0 0 4px var(--night), 0 0 2px var(--night); }
+nav { display: flex; background: var(--panel); border-radius: 8px; padding: 4px; }
+nav button { padding: 8px 14px; border-radius: 5px; font-size: 14px; color: var(--soft); }
+nav button[aria-current] { background: var(--paper); color: var(--night); font-weight: 600; }
+
+.map-only { padding: 12px 14px; border-radius: 8px; background: var(--panel); font-size: 14px; }
+.map-only[aria-pressed='true'] { background: var(--paper); color: var(--night); font-weight: 600; }
+.open-info { position: absolute; top: 20px; right: 20px; z-index: 10; padding: 12px 14px; border-radius: 8px; background: var(--panel); font-size: 14px; }
+.open-info.is-left { top: auto; right: auto; left: 24px; bottom: 56px; }
+.card-head { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+.card-head .fold { padding: 6px 10px; margin: -6px -10px -6px 0; font-size: 13px; color: var(--soft); }
+
+/* 지도 위 이름표 */
+.labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.labels > * { position: absolute; top: 0; left: 0; visibility: hidden; }
+.labels button { pointer-events: auto; }
+.place {
+  white-space: nowrap; padding: 9px 14px; border-radius: 6px; font-size: 15px; font-weight: 700;
+  background: var(--signal); color: var(--night);
+}
+.sido { white-space: nowrap; font-size: 13px; padding: 2px 6px; border-radius: 4px; background: rgb(16 26 33 / 0.72); }
+.country { margin-left: 74px; } /* 한반도를 가리지 않게 옆에 둔다 */
+.sido i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 3px; }
+.sido.is-daegu { margin-top: -38px; /* 주황색 대구를 가리지 않게 위에 둔다 */ background: var(--night); font-weight: 700; font-size: 15px; padding: 5px 9px; }
+.back {
+  position: absolute; top: 72px; left: 24px; z-index: 10; padding: 10px 14px; border-radius: 8px;
+  background: var(--paper); color: var(--night); font-size: 14px; font-weight: 600;
+}
+.sido b { font-variant-numeric: tabular-nums; }
+.district {
+  white-space: nowrap; padding: 6px 8px; font-size: 14px; font-weight: 600;
+  text-shadow: 0 0 5px var(--night), 0 0 3px var(--night), 0 0 2px var(--night);
+}
+
+.summary {
+  position: absolute; top: 72px; left: 144px; z-index: 9; display: flex; align-items: center; padding: 3px;
+  background: var(--panel); border-radius: 8px; font-size: 14px;
+}
+.summary p, .summary button { padding: 8px 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.summary p { font-weight: 700; }
+.summary p span { font-weight: 400; color: var(--soft); }
+.summary button { border-radius: 5px; }
+.summary button:hover { background: #20343f; }
+.summary i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; }
+.summary small { color: var(--signal); font-size: 12px; }
+.sun { display: flex; width: 100%; border-radius: 6px; background: var(--night); padding: 3px; }
+.sun button { flex: 1; padding: 7px 0; border-radius: 4px; color: var(--soft); }
+.sun button[aria-pressed='true'] { background: var(--paper); color: var(--night); font-weight: 600; }
+
+.hint { position: absolute; left: 0; right: 0; bottom: 64px; text-align: center; color: var(--soft); font-size: 15px; padding: 0 24px; pointer-events: none; }
+.korea-card {
+  position: absolute; left: 24px; bottom: 56px; width: 300px; padding: 18px; z-index: 10;
+  background: var(--panel); border-radius: 12px; font-size: 14px; line-height: 1.55;
+  display: grid; gap: 12px; justify-items: start;
+}
+.enter { padding: 10px 16px; border-radius: 6px; background: var(--signal); color: var(--night); font-weight: 700; }
+
+.panel {
+  position: absolute; top: 20px; right: 20px; bottom: 48px; width: 340px; z-index: 10;
+  background: var(--panel); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden;
+}
+.tabs { display: grid; grid-template-columns: repeat(4, 1fr) auto; border-bottom: 1px solid var(--line); }
+.tabs button { padding: 15px 0 12px; font-size: 14px; color: var(--soft); border-bottom: 3px solid transparent; }
+.tabs .fold { padding: 15px 14px 12px; font-size: 13px; border-left: 1px solid var(--line); }
+.tabs button[aria-pressed='true'] { color: var(--paper); font-weight: 700; border-color: var(--signal); }
+.tabs button:focus-visible { outline-offset: -3px; }
+.panel-head, .panel-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; font-size: 13px; flex-wrap: wrap; }
+.panel-foot { border-top: 1px solid var(--line); }
+.panel label { display: flex; align-items: center; gap: 6px; cursor: pointer; margin-left: auto; min-height: 24px; }
+input { accent-color: var(--signal); width: 16px; height: 16px; }
+.panel-body { flex: 1; overflow-y: auto; min-height: 0; padding-bottom: 8px; }
+
+.source { font-size: 13px; font-weight: 600; padding: 4px 9px; border-radius: 5px; background: #2a3d48; }
+.source.is-sample { background: var(--signal); color: var(--night); }
+.source.is-live { background: #2c6b49; }
+.source.is-error { background: #7d2f2a; }
+.note { font-size: 13px; line-height: 1.5; color: var(--soft); }
+.panel-body > .note { padding: 4px 18px 10px; }
+.note.is-error { color: var(--alarm); }
+
+.row button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 18px; text-align: left; font-size: 15px; }
+.row button:hover { background: #20343f; }
+.row button:focus-visible { outline-offset: -2px; }
+.row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.row b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row i, .legend i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.row.is-selected { background: #20343f; }
+.detail { padding: 0 18px 14px 38px; }
+.detail:has(.video) { padding-left: 18px; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; font-size: 13px; }
+dt { color: var(--soft); }
+dd { overflow-wrap: anywhere; }
+.video { display: block; width: 100%; aspect-ratio: 16 / 10; background: #000; border-radius: 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 13px; }
+.legend span { display: flex; align-items: center; gap: 5px; }
+
+.error { position: absolute; left: 24px; top: 130px; padding: 10px 14px; background: #7d2f2a; border-radius: 6px; z-index: 20; font-size: 14px; }
+footer {
+  position: absolute; left: 20px; max-width: calc(100% - 28px); bottom: 14px; padding: 4px 8px; border-radius: 5px;
+  font-size: 12px; line-height: 1.4; color: #c9d5da; background: rgb(16 26 33 / 0.78);
+}
+
+@media (max-width: 760px) {
+  header { top: 12px; left: 14px; right: 14px; justify-content: space-between; gap: 8px; }
+  h1 { font-size: 16px; }
+  nav button { padding: 9px 9px; font-size: 13px; }
+  .back { top: 64px; left: 14px; }
+  .summary { top: 112px; left: 14px; display: grid; grid-template-columns: auto auto; font-size: 13px; }
+  .summary p, .summary button { padding: 6px 8px; text-align: left; }
+  .summary p span { display: none; }
+  .map-only { position: absolute; top: 52px; right: 0; padding: 10px 12px; font-size: 13px; }
+  .open-info { top: auto; right: 14px; bottom: 56px; }
+  .open-info.is-left { left: 14px; }
+  .korea-card { left: 14px; right: 14px; width: auto; bottom: 58px; padding: 14px; gap: 9px; font-size: 13px; }
+  .sido { font-size: 11px; padding: 1px 4px; }
+  .place { padding: 7px 10px; font-size: 13px; }
+  .panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 44%; border-radius: 14px 14px 0 0; }
+  .panel-head { padding: 8px 16px; }
+  .panel-foot { padding: 8px 16px; }
+  footer { left: 8px; max-width: calc(100% - 16px); bottom: 8px; font-size: 11px; }
+  .app:has(.panel) footer { bottom: calc(44% + 6px); }
+}
