@@ -40,6 +40,7 @@ function makeRoads(map, ground) {
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
   geometry.setAttribute('color', new Float32BufferAttribute(new Float32Array(positions.length), 3))
+  geometry.setAttribute('normal', new Float32BufferAttribute(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
   geometry.setIndex(indices)
   return { geometry, names }
 }
@@ -69,15 +70,21 @@ export default function Roads({ night, map, ground, traffic, showTraffic, select
   }, [geometry, names, traffic, showTraffic, selected])
 
   return (
-    <mesh geometry={geometry} raycast={() => null}>
-      <meshBasicMaterial
-        vertexColors
-        side={DoubleSide}
-        polygonOffset
-        polygonOffsetFactor={-2}
-        polygonOffsetUnits={-2}
-        onBeforeCompile={(shader) => addNight(shader, night)}
-      />
-    </mesh>
+    <>
+      <mesh geometry={geometry} raycast={() => null}>
+        <meshBasicMaterial
+          vertexColors
+          side={DoubleSide}
+          polygonOffset
+          polygonOffsetFactor={-2}
+          polygonOffsetUnits={-2}
+          onBeforeCompile={(shader) => addNight(shader, night)}
+        />
+      </mesh>
+      {/* 도로는 빛을 받지 않는 재질이라, 건물 그림자만 그리는 막을 한 겹 덧댄다 */}
+      <mesh geometry={geometry} raycast={() => null} receiveShadow>
+        <shadowMaterial side={DoubleSide} opacity={0.5} depthWrite={false} polygonOffset polygonOffsetFactor={-3} polygonOffsetUnits={-3} />
+      </mesh>
+    </>
   )
 }

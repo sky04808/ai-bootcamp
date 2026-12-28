@@ -43,7 +43,7 @@ export default function App() {
   const [tab, setTab] = useState('air')
   const [selectedId, setSelectedId] = useState(null)
   const [focus, setFocus] = useState(null)
-  const [layers, setLayers] = useState({ air: true, traffic: true, incidents: true, cctv: true, buildings: true, subway: true, landmarks: true })
+  const [layers, setLayers] = useState({ air: true, traffic: true, incidents: true, cctv: true, buildings: true, shadows: window.innerWidth > 760, subway: true, landmarks: true })
   const [infoOpen, setInfoOpen] = useState(true) // 정보 창을 펼쳤는지
   const [mapOnly, setMapOnly] = useState(false) // 지도만 보기
   const [sunMode, setSunMode] = useState('now') // 지도의 시간. 'now', 'day', 'night'
@@ -175,6 +175,7 @@ export default function App() {
     <div className="app">
       <Canvas
         flat
+        shadows="percentage"
         onPointerMissed={(event) => {
           if (event.type === 'click' && !isBare) pickDistrict.current?.(event)
         }}
@@ -334,7 +335,7 @@ export default function App() {
       <footer>
         {scene === 'globe'
           ? '지구 NASA Blue Marble · 경계 Natural Earth · 대기질 한국환경공단 에어코리아(확정 전 실시간 자료)'
-          : <>지도 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> 기여자 · 지형 AWS Terrain Tiles · 대기질 에어코리아(확정 전 실시간 자료) · 교통 대구광역시 · CCTV 국가교통정보센터 · 날씨 기상청 · 인구 행정안전부 · 높이 2배 강조</>}
+          : <>지도 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> 기여자 · 지형 AWS Terrain Tiles · 대기질 에어코리아(확정 전 실시간 자료) · 교통 대구광역시 · CCTV 국가교통정보센터 · 날씨 기상청 · 인구 행정안전부 · 층수 국토교통부 · 높이 2배 강조</>}
       </footer>
     </div>
   )

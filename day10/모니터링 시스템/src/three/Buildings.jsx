@@ -108,7 +108,7 @@ export default function Buildings({ night, onState, zones, selected }) {
 
   return parts.map((geometry, i) => (
     // 건물은 누를 일이 없으므로 마우스 검사에서 뺀다. (수가 많아 느려진다)
-    <mesh key={geometry.uuid} geometry={geometry} raycast={() => null} frustumCulled={false}>
+    <mesh key={geometry.uuid} geometry={geometry} raycast={() => null} frustumCulled={false} castShadow receiveShadow>
       <meshLambertMaterial
         ref={(material) => {
           materials.current[i] = material

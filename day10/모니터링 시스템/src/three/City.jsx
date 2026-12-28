@@ -18,9 +18,9 @@ export default function City({ data, active, layers, traffic, road, pins, tab, s
 
   return (
     <group visible={active}>
-      <Sky mode={sunMode} active={active} night={night} cloudy={weather?.cloudy} />
+      <Sky mode={sunMode} active={active} night={night} cloudy={weather?.cloudy} shadows={layers.shadows && layers.buildings} />
       {active && weather?.falling && <Weather kind={weather.falling} wind={weather.wind} />}
-      <Land terrain={terrain} map={map} districts={districts} showBorder={!zones} />
+      <Land night={night} terrain={terrain} map={map} districts={districts} showBorder={!zones} />
       {active && zones && <Zones districts={districts} terrain={terrain} selected={chosen} onPick={onPickDistrict} pickRef={pickRef} />}
       {map && <Roads night={night} map={map} ground={terrain.ground} traffic={traffic} showTraffic={layers.traffic} selected={road} />}
       {subway && layers.subway && <Subway subway={subway} ground={terrain.ground} />}

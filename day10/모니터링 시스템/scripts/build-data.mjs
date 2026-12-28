@@ -2,6 +2,7 @@
 // 받은 원본은 .cache에 남겨서 다시 실행할 때는 변환만 한다. 새로 받으려면 .cache를 지운다.
 import fs from 'node:fs/promises'
 import { PNG } from 'pngjs'
+import { findRecord, loadRegistry } from './registry.mjs'
 import { TERRAIN_BOUNDS as BOUNDS, TERRAIN_SIZE, blur } from '../src/lib/geo.js'
 
 const OUT = 'public/data'
@@ -212,27 +213,51 @@ const KINDS = {
   public: ['school', 'university', 'college', 'public', 'civic', 'government', 'church'],
   industrial: ['industrial', 'hangar', 'warehouse', 'roof', 'garage', 'garages', 'shed'],
 }
-function getKind(type, levels) {
-  const found = Object.keys(KINDS).find((kind) => KINDS[kind].includes(type))
-  return found ?? (levels >= 10 ? 'apartment' : 'house') // 종류를 모르면 높은 건물은 아파트, 낮은 건물은 주택으로 본다
+// 건축물대장의 용도 이름으로 고를 때
+const USES = {
+  apartment: /공동주택/,
+  industrial: /공장|창고|동\.식물|자동차|위험물|쓰레기|발전시설/,
+  public: /교육|노유자|종교|문화|수련|운동|교정|공공|파출소/,
+  office: /근린생활|업무|판매|숙박|의료|위락|운수|방송/,
+  house: /단독주택|다가구|다세대/,
+}
+function getKind(type, use, levels) {
+  const isTall = levels >= 6
+  const named = Object.keys(KINDS).find((kind) => KINDS[kind].includes(type))
+  const kind = named ?? Object.keys(USES).find((key) => USES[key].test(use))
+  if (kind === 'apartment' && !isTall) return 'house' // 낮은 빌라와 연립은 주택처럼 그린다
+  return kind ?? (isTall ? 'apartment' : 'house') // 종류를 모르면 높은 건물은 아파트, 낮은 건물은 주택으로 본다
 }
 
+// 층수는 OSM에 적힌 값, 건축물대장의 값, 어림값 순서로 쓴다.
 async function buildBuildings() {
+  const registry = await loadRegistry()
+  if (!registry) {
+    // 대장 파일 없이 다시 만들면 실제 층수가 어림값으로 돌아가므로 지금 있는 결과를 그대로 둔다.
+    console.log('  공공데이터 폴더에 GIS건물통합정보가 없어 건물은 다시 만들지 않습니다. (받는 법: scripts/registry.mjs)')
+    return
+  }
   const ways = await getBuildings()
   const features = []
+  const count = { OSM: 0, 건축물대장: 0, 어림: 0 }
   for (const { tags, geometry } of ways) {
     const ring = simplify(line(geometry), 0.000008)
     if (!isClosed(ring) || area(ring) < 40) continue
     const height = Number.parseFloat(tags.height)
-    const known = Number(tags['building:levels']) || (height ? Math.round(height / 3.2) : 0)
-    const properties = { levels: known || GUESS[tags.building] || 3 }
-    properties.kind = getKind(tags.building, properties.levels)
-    if (!known) properties.guess = 1
+    const mapped = Number(tags['building:levels']) || (height ? Math.round(height / 3.2) : 0)
+    const record = findRecord(registry, ring, (item) => item.floors > 0)
+    // OSM에 아파트로 그려진 자리에 대장이 3층 이하면, 재건축 전 건물이나 상가를 잘못 짚은 것이다.
+    const isWrong = tags.building === 'apartments' && record?.floors <= 3
+    const listed = isWrong ? 0 : record?.floors
+    const levels = mapped || listed || GUESS[tags.building] || 3
+    count[mapped ? 'OSM' : listed ? '건축물대장' : '어림'] += 1
+    const properties = { levels, kind: getKind(tags.building, isWrong ? '' : (record?.use ?? ''), levels) }
+    if (!mapped && !listed) properties.guess = 1
     if (tags.name) properties.name = tags.name
     features.push(feature(properties, { type: 'Polygon', coordinates: [ring] }))
   }
   await save('daegu-buildings.geojson', collection(features))
-  console.log(`  건물 ${features.length}개, 층수를 아는 건물 ${features.filter((f) => !f.properties.guess).length}개`)
+  console.log(`  건물 ${features.length}개, 층수의 출처`, count)
 }
 
 // ---- 4. 대구 도로, 숲, 하천 ----

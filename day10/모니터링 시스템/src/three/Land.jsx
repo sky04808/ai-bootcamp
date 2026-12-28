@@ -93,7 +93,8 @@ function makeRelief({ data, width, height }) {
 }
 
 // 땅 재질에 산의 굴곡, 골짜기 음영, 숲의 결을 더한다.
-function addRelief(shader, relief) {
+function addRelief(shader, relief, night) {
+  shader.uniforms.night = night
   shader.uniforms.relief = { value: relief }
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vSpot;\nvarying vec2 vPlace;')
@@ -103,6 +104,7 @@ function addRelief(shader, relief) {
       '#include <common>',
       `#include <common>
       uniform sampler2D relief;
+      uniform float night;
       varying vec3 vSpot;
       varying vec2 vPlace;
       float dice(vec2 p) { return fract(sin(dot(mod(p, 289.0), vec2(12.9898, 78.233))) * 43758.5453); }
@@ -121,6 +123,8 @@ function addRelief(shader, relief) {
       vec3 bump = texture2D(relief, vPlace).rgb * 2.0 - 1.0;
       float isWater = smoothstep(0.1, 0.2, diffuseColor.b - diffuseColor.r);
       float isGreen = smoothstep(0.0, 0.012, diffuseColor.g - diffuseColor.b);
+      // 낮에는 도시 바닥을 밝게 해서 건물 그림자가 보이게 한다.
+      diffuseColor.rgb *= 1.0 + 1.1 * (1.0 - night) * (1.0 - isGreen) * (1.0 - isWater);
       vec3 slope = vec3(bump.x, sqrt(max(0.05, 1.0 - dot(bump.xy, bump.xy))), bump.y);
       slope = normalize(mix(slope, vec3(0.0, 1.0, 0.0), isWater)); // 물은 평평하게
       float height = smoothstep(0.3, 2.2, vSpot.y); // 해발 150m ~ 1100m
@@ -156,7 +160,7 @@ function makeBorder(districts, ground) {
   return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(points, 3))
 }
 
-export default function Land({ terrain, map, districts, showBorder }) {
+export default function Land({ terrain, map, districts, showBorder, night }) {
   const land = useMemo(() => makeLand(terrain), [terrain])
   const border = useMemo(() => makeBorder(districts, terrain.ground), [districts, terrain])
   const texture = useMemo(() => map && paintLand(terrain, map, districts), [terrain, map, districts])
@@ -165,13 +169,13 @@ export default function Land({ terrain, map, districts, showBorder }) {
 
   return (
     <>
-      <mesh geometry={land} raycast={() => null}>
+      <mesh geometry={land} raycast={() => null} receiveShadow>
         {/* 그림이 준비되면 재질을 새로 만든다 */}
         <meshLambertMaterial
           key={texture ? 'painted' : 'plain'}
           map={texture}
           color={texture ? '#ffffff' : COLORS.city}
-          onBeforeCompile={(shader) => addRelief(shader, relief)}
+          onBeforeCompile={(shader) => addRelief(shader, relief, night)}
         />
       </mesh>
       <lineSegments geometry={border} visible={showBorder} raycast={() => null}>

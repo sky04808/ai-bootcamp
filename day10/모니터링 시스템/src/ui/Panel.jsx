@@ -152,7 +152,7 @@ export default function Panel({ live, cctv, tab, onTab, selectedId, onSelect, la
         {tab === 'air' && <Legend items={GRADES} />}
         {tab === 'traffic' && <Legend items={Object.values(TRAFFIC)} />}
         <div className="switches" role="group" aria-label="지도에 보일 것">
-          {[['buildings', '건물'], ['subway', '지하철'], ['landmarks', '이름표']].map(([id, name]) => (
+          {[['buildings', '건물'], ['shadows', '그림자'], ['subway', '지하철'], ['landmarks', '이름표']].map(([id, name]) => (
             <label key={id}>
               <input type="checkbox" checked={layers[id]} onChange={() => onLayer(id)} />
               {name}
