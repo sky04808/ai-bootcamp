@@ -10,7 +10,6 @@ const view = new Vector3()
 const center = new Vector3()
 const SHADOW_SIZE = window.innerWidth > 760 ? [4096, 4096] : [2048, 2048]
 const SUN_DISTANCE = 30 // 그림자를 계산할 때 해를 놓는 거리(km)
-const color = new Color()
 
 // 그림자는 지금 보고 있는 곳 둘레만 계산한다. 넓이를 좁힐수록 가까이서 또렷하다.
 function placeShadow(light, camera, sunSpot, day, memory) {
@@ -44,7 +43,7 @@ function placeShadow(light, camera, sunSpot, day, memory) {
 
 // 대구 지도의 햇빛과 하늘색. 해의 높이에 따라 낮, 노을, 밤으로 바뀐다.
 //   night : 밤의 정도(0~1)를 건물 재질에 알려주는 값 { value }
-export default function Sky({ mode, active, night, cloudy, shadows }) {
+export default function Sky({ sky, shade, mode, active, night, cloudy, shadows }) {
   const light = useRef()
   const dome = useRef()
   const now = useRef({ time: 0, sun: getSun(), day: null })
@@ -78,10 +77,12 @@ export default function Sky({ mode, active, night, cloudy, shadows }) {
     sunSpot.current.lerp(spot, 0.08).normalize()
     if (!shadows) light.current.position.copy(light.current.target.position).add(sunSpot.current)
     else if (placeShadow(light.current, camera, sunSpot.current, day * (cloudy ? 0.85 : 1), memory.current)) gl.shadowMap.needsUpdate = true
+    shade.on = shadows && light.current.shadow.intensity > 0.01
     light.current.intensity = MathUtils.lerp(0.5, cloudy ? 2.5 : 3.3, day)
     light.current.color.lerpColors(LIGHT.night, LIGHT.day, day).lerp(LIGHT.dusk, dusk * 0.7)
     dome.current.intensity = MathUtils.lerp(0.75, cloudy ? 1.6 : 1.4, day) // 하늘빛이 약할수록 그림자가 진하다
-    scene.background?.copy(color.lerpColors(SKY.night, SKY.day, day).lerp(SKY.dusk, dusk))
+    sky.value.lerpColors(SKY.night, SKY.day, day).lerp(SKY.dusk, dusk)
+    scene.background?.copy(sky.value)
   })
 
   return (

@@ -1,4 +1,5 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute } from 'three'
 import { TRAFFIC } from '../lib/air.js'
 import { toMap } from '../lib/geo.js'
@@ -24,7 +25,7 @@ function makeRoads(map, ground) {
       if (!length) continue
       const sx = (-(bz - az) / length) * half
       const sz = ((bx - ax) / length) * half
-      const parts = Math.ceil(length / 0.05)
+      const parts = Math.ceil(length / (name ? 0.05 : 0.09)) // 이름 없는 도로는 대부분 대구 밖이라 성기게 나눈다
       for (let k = 0; k <= parts; k += 1) {
         const t = k / parts
         const y = ground(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) + 0.012
@@ -53,8 +54,13 @@ function addNight(shader, night) {
     .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1.0 - 0.45 * night;')
 }
 
-export default function Roads({ night, map, ground, traffic, showTraffic, selected }) {
+export default function Roads({ shade, night, map, ground, traffic, showTraffic, selected }) {
   const { geometry, names } = useMemo(() => makeRoads(map, ground), [map, ground])
+
+  const cover = useRef()
+  useFrame(() => {
+    cover.current.visible = shade.on
+  })
 
   // 소통 상태가 바뀌면 색만 다시 칠한다.
   useEffect(() => {
@@ -82,7 +88,7 @@ export default function Roads({ night, map, ground, traffic, showTraffic, select
         />
       </mesh>
       {/* 도로는 빛을 받지 않는 재질이라, 건물 그림자만 그리는 막을 한 겹 덧댄다 */}
-      <mesh geometry={geometry} raycast={() => null} receiveShadow>
+      <mesh ref={cover} geometry={geometry} raycast={() => null} receiveShadow>
         <shadowMaterial side={DoubleSide} opacity={0.5} depthWrite={false} polygonOffset polygonOffsetFactor={-3} polygonOffsetUnits={-3} />
       </mesh>
     </>

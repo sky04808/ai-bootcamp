@@ -6,6 +6,7 @@ const FILES = {
   provinces: 'provinces.geojson',
   districts: 'daegu-districts.geojson',
   map: 'daegu-wide-map.geojson',
+  around: 'daegu-around.geojson', // 대구 밖의 숲, 강, 큰 도로
   cctv: 'daegu-cctv.json',
   subway: 'daegu-subway.geojson',
   population: 'daegu-population.json',

@@ -10,7 +10,7 @@ const OUT = 'public/data'
 const CACHE = '.cache'
 const NATURAL_EARTH =
   'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson'
-const DAEGU = 'area(3602395674)->.a;' // OSM의 대구광역시(군위군 포함) 관계 번호 2395674
+const DAEGU = ';area(3602395674)->.a;' // OSM의 대구광역시(군위군 포함) 관계 번호 2395674
 
 const round = (value, digits = 5) => Number(value.toFixed(digits))
 const save = async (name, data) => {
@@ -32,13 +32,13 @@ async function cached(name, download) {
   }
 }
 const getFile = (name, url) => cached(name, () => fetch(url))
-const getOsm = async (name, query) =>
+const getOsm = async (name, query, area = DAEGU) =>
   JSON.parse(
     await cached(name, () =>
       fetch('https://overpass-api.de/api/interpreter', {
         method: 'POST',
         headers: { 'User-Agent': 'osm-data-script' },
-        body: new URLSearchParams({ data: `[out:json][timeout:250];${DAEGU}${query}` }),
+        body: new URLSearchParams({ data: `[out:json][timeout:250]${area}${query}` }),
       }),
     ),
   ).elements
@@ -301,6 +301,21 @@ async function buildMoreBuildings(registry, features) {
 
 // ---- 4. 대구 도로, 숲, 하천 ----
 
+// OSM의 숲, 공원, 물, 강을 지도 도형으로 바꾼다. tolerance가 클수록 모양이 단순해진다.
+function makeNature(item, tolerance) {
+  const { tags } = item
+  if (tags.waterway) {
+    const coordinates = simplify(line(item.geometry), tolerance / 5)
+    return [feature({ kind: 'river', name: tags.name ?? '' }, { type: 'LineString', coordinates })]
+  }
+  let kind = 'forest'
+  if (tags.natural === 'water') kind = 'water'
+  else if (tags.leisure === 'park') kind = 'park'
+  if (item.type === 'relation') return [feature({ kind }, toMultiPolygon(item, tolerance))]
+  const ring = simplify(line(item.geometry), tolerance)
+  return isClosed(ring) ? [feature({ kind }, { type: 'Polygon', coordinates: [ring] })] : []
+}
+
 async function buildMap() {
   const roads = await getOsm(
     'roads.json',
@@ -316,25 +331,44 @@ async function buildMap() {
       { type: 'LineString', coordinates: simplify(line(geometry), 0.00002) },
     ),
   )
-  for (const item of green) {
-    const { tags } = item
-    if (tags.waterway) {
-      features.push(
-        feature({ kind: 'river', name: tags.name ?? '' }, { type: 'LineString', coordinates: line(item.geometry) }),
-      )
-      continue
-    }
-    let kind = 'forest'
-    if (tags.natural === 'water') kind = 'water'
-    else if (tags.leisure === 'park') kind = 'park'
-    if (item.type === 'relation') {
-      features.push(feature({ kind }, toMultiPolygon(item, 0.00005)))
-    } else {
-      const ring = simplify(line(item.geometry), 0.00005)
-      if (isClosed(ring)) features.push(feature({ kind }, { type: 'Polygon', coordinates: [ring] }))
+  features.push(...green.flatMap((item) => makeNature(item, 0.00005)))
+  await save('daegu-wide-map.geojson', collection(features))
+  await buildAround(new Set([...roads, ...green].map((item) => `${item.type}${item.id}`)))
+}
+
+// 대구 경계에서 숲과 강, 큰 도로가 뚝 끊기지 않도록 지형이 있는 네모 범위의 주변 지역도 만든다.
+//   inside: 대구 지도에 이미 들어 있는 것들의 번호. 두 번 그리지 않는다
+async function buildAround(inside) {
+  const box = `[bbox:${BOUNDS.south},${BOUNDS.west},${BOUNDS.north},${BOUNDS.east}];`
+  const isNew = (item) => !inside.has(`${item.type}${item.id}`)
+  const roads = (await getOsm('around-roads.json', 'way["highway"~"^(motorway|trunk|primary|secondary)$"];out tags geom;', box)).filter(isNew)
+  const green = (
+    await getOsm(
+      'around-green.json',
+      '(way["natural"~"^(wood|water)$"];way["landuse"="forest"];way["waterway"="river"];rel["natural"~"^(wood|water)$"];rel["landuse"="forest"];);out geom;',
+      box,
+    )
+  ).filter(isNew)
+  const features = green
+    .flatMap((item) => makeNature(item, 0.0002))
+    .filter(({ geometry }) => geometry.type !== 'Polygon' || area(geometry.coordinates[0]) > 10000) // 1만㎡보다 작은 연못은 뺀다
+  // 땅이 하늘색으로 흐려지는 가장자리(Land.jsx)에는 도로를 두지 않는다.
+  const [padX, padY] = [(BOUNDS.east - BOUNDS.west) * 0.04, (BOUNDS.north - BOUNDS.south) * 0.027]
+  const isIn = ([lon, lat]) =>
+    lon > BOUNDS.west + padX && lon < BOUNDS.east - padX && lat > BOUNDS.south + padY && lat < BOUNDS.north - padY
+  for (const { tags, geometry } of roads) {
+    // 가장자리로 나가는 곳에서 도로를 자른다.
+    let part = []
+    for (const point of [...simplify(line(geometry), 0.00005), null]) {
+      if (point && isIn(point)) part.push(point)
+      else {
+        // 대구 밖은 소통 정보가 없으므로 이름을 넣지 않는다.
+        if (part.length > 1) features.push(feature({ kind: 'road', level: tags.highway, name: '' }, { type: 'LineString', coordinates: part }))
+        part = []
+      }
     }
   }
-  await save('daegu-wide-map.geojson', collection(features))
+  await save('daegu-around.geojson', collection(features))
 }
 
 // ---- 5. 대구 지형 높이 ----
