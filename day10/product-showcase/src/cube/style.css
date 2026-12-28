@@ -1,0 +1,415 @@
+/* 벽에 붙는 큰 글자의 글꼴 */
+@font-face {
+  font-family: 'Pretendard ExtraBold';
+  src: url('/fonts/Pretendard-ExtraBold.woff2') format('woff2');
+  font-weight: 800;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #fff;
+  color: #14171f;
+  font-family: Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  word-break: keep-all; /* 한글 단어 중간에서 줄이 바뀌지 않게 한다 */
+}
+
+/* 3D 배경: fixed라서 스크롤해도 제자리에 있다. */
+.background {
+  position: fixed;
+  inset: 0;
+  user-select: none;
+  touch-action: pinch-zoom; /* 두 손가락 확대만 브라우저에 맡긴다 */
+}
+
+/* 글자: 배경 위에 겹쳐져서 스크롤된다. */
+main {
+  position: relative;
+  pointer-events: none; /* 마우스가 글 영역을 통과해 뒤의 3D 제품에 닿게 한다 */
+}
+
+/* 섹션 하나가 화면 하나를 채운다. */
+section {
+  min-height: 100svh;
+}
+
+/* 섹션 사이를 띄워서 카메라가 걸어갈 스크롤 거리를 준다. */
+section:not(:last-child) {
+  margin-bottom: 80svh;
+}
+
+/* 보이는 글자는 3D 벽에 있으므로, 같은 내용의 HTML 글은 화면에서만 숨긴다. */
+.copy {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 위쪽 메뉴 */
+header {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 30;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 22px 32px;
+  font-size: 0.875rem;
+  pointer-events: none;
+}
+
+header strong {
+  font-weight: 700;
+}
+
+nav {
+  display: flex;
+  gap: 24px;
+  pointer-events: auto;
+}
+
+nav a {
+  padding: 8px 2px 5px;
+  border-bottom: 1.5px solid transparent;
+  color: #4b5160;
+  text-decoration: none;
+  transition: color 0.2s, border-color 0.2s;
+}
+
+nav a:hover,
+nav a[aria-current] {
+  color: #0b0c0f;
+}
+
+nav a[aria-current] {
+  border-color: currentColor;
+}
+
+a:focus-visible {
+  outline: 3px solid #2f6bff;
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  header {
+    justify-content: center;
+    padding: 12px 16px;
+  }
+
+  header strong {
+    display: none;
+  }
+}
+
+/* 색상 버튼: 색상 섹션에서만 화면 아래에 나타난다. */
+.colors {
+  position: fixed;
+  bottom: 5svh;
+  left: 50%;
+  z-index: 25;
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 32px;
+  background: rgb(255 255 255 / 0.9);
+  box-shadow: 0 2px 14px rgb(20 23 31 / 0.14);
+  visibility: hidden;
+  opacity: 0;
+  transform: translate(-50%, 12px);
+  transition: opacity 0.3s, transform 0.3s, visibility 0.3s;
+}
+
+.colors[data-shown='true'] {
+  visibility: visible;
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.colors button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px 0 12px;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: #4b5160;
+  font: inherit;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+  transition: background 0.2s, color 0.2s;
+}
+
+.colors button:hover {
+  background: #f0f1f3;
+}
+
+.colors button[aria-pressed='true'] {
+  background: #14171f;
+  color: #fff;
+}
+
+.colors button:focus-visible {
+  outline: 3px solid #2f6bff;
+  outline-offset: 2px;
+}
+
+.colors i {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  /* 흰색과 검은색도 배경과 구분되도록 테두리를 두른다 */
+  box-shadow: 0 0 0 1px rgb(20 23 31 / 0.25), 0 0 0 2px rgb(255 255 255 / 0.6);
+}
+
+@media (max-width: 480px) {
+  .colors button {
+    gap: 6px;
+    padding: 0 10px 0 8px;
+    font-size: 0.875rem;
+  }
+}
+
+/* 마우스를 따라다니는 고리 */
+.cursor {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  body,
+  a,
+  button {
+    cursor: none;
+  }
+
+  .cursor {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 100;
+    display: block;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .cursor[data-shown='true'] {
+    opacity: 1;
+  }
+}
+
+.cursor i {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  margin: -10px;
+  border: 1.5px solid #14171f;
+  border-radius: 50%;
+  /* 검은 제품 위에서도 보이도록 흰 테두리를 겹친다 */
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.7), inset 0 0 0 1px rgb(255 255 255 / 0.7);
+  transition: scale 0.2s;
+}
+
+.cursor i::after {
+  position: absolute;
+  inset: 0;
+  width: 4px;
+  height: 4px;
+  margin: auto;
+  border-radius: 50%;
+  background: #14171f;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.7);
+  content: '';
+}
+
+.cursor[data-link='true'] i,
+[data-cursor='grab'] .cursor i {
+  scale: 1.6;
+}
+
+[data-cursor='grabbing'] .cursor i {
+  scale: 1.2;
+}
+
+.cursor span {
+  position: absolute;
+  left: 26px;
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: rgb(0 0 0 / 0.74);
+  color: #fff;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity 0.2s;
+}
+
+[data-cursor='grab']:not([data-dragged]) .cursor span {
+  opacity: 1;
+}
+
+/* 핫스팟 설명이 열려 있으면 안내 문구를 숨긴다. */
+body:has(.hotspot.open) .cursor span {
+  opacity: 0;
+}
+
+/* 모델을 받는 동안 화면 중앙에 보이는 진행률 */
+.loading {
+  position: absolute;
+  top: 58%; /* 제품이 나타날 자리 */
+  left: 50%;
+  width: 200px;
+  text-align: center;
+  transform: translate(-50%, -50%);
+  transition: opacity 0.4s;
+  pointer-events: none; /* 투명해진 뒤에 제품을 가로막지 않게 한다 */
+}
+
+.loading.done {
+  opacity: 0;
+}
+
+.loading strong {
+  font-size: 2.5rem;
+  font-variant-numeric: tabular-nums; /* 숫자가 바뀌어도 흔들리지 않게 한다 */
+  letter-spacing: -0.03em;
+}
+
+.loading .bar {
+  height: 4px;
+  margin: 10px 0 12px;
+  background: #e3e5ea;
+}
+
+.loading .bar span {
+  display: block;
+  height: 100%;
+  background: #14171f;
+  transform-origin: left;
+}
+
+.loading p {
+  margin: 0;
+  color: #4b5160;
+  font-size: 0.9375rem;
+}
+
+footer {
+  position: relative;
+  padding: 20px 24px;
+  background: #fff;
+  color: #4b5160;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+footer a {
+  color: inherit;
+}
+
+/* 핫스팟: 제품 위의 흰 점. 마우스는 뒤의 3D에서 레이캐스팅으로 감지하므로 모두 통과시킨다. */
+.hotspot {
+  position: relative;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s, visibility 0.25s;
+}
+
+.hotspot[data-visible='true'] {
+  visibility: visible;
+  opacity: 1;
+}
+
+.hotspot button {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 5px rgb(255 255 255 / 0.28), 0 1px 5px rgb(0 0 0 / 0.5);
+  transition: transform 0.2s;
+}
+
+.hotspot.open button {
+  transform: scale(1.25);
+}
+
+.hotspot button:focus-visible {
+  outline: 3px solid #2f6bff;
+  outline-offset: 6px;
+}
+
+/* 물결 잔상: 고리 세 개가 시간차를 두고 퍼지며 사라진다. */
+.ripples i {
+  position: absolute;
+  width: 84px;
+  height: 84px;
+  margin: -42px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 3px rgb(0 0 0 / 0.35); /* 흰 배경 위에서도 보이게 한다 */
+  opacity: 0;
+  animation: ripple 1.8s ease-out infinite;
+}
+
+.ripples i:nth-child(2) {
+  animation-delay: 0.45s;
+}
+
+.ripples i:nth-child(3) {
+  animation-delay: 0.9s;
+}
+
+@keyframes ripple {
+  from {
+    opacity: 0.9;
+    transform: scale(0.15);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+/* 설명 상자. 위치(left, top)는 Hotspots.jsx에서 정한다. */
+.tip {
+  position: absolute;
+  width: 230px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 0.74);
+  color: #fff;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.18s, visibility 0.18s;
+}
+
+.tip strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.9375rem;
+}
+
+.hotspot.open[data-visible='true'] .tip {
+  visibility: visible;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ripples {
+    display: none;
+  }
+}

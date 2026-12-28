@@ -1,0 +1,8 @@
+node_modules/
+dist/
+# Vercel 연결 정보
+.vercel
+.env
+.env.*
+# 3D 모델 원본 (용량이 커서 로컬에만 보관, 웹에는 public/models의 압축본 사용)
+/model/
