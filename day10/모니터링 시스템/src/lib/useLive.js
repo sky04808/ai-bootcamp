@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-const REFRESH = { air: 600, incidents: 120, traffic: 120, cctv: 300, weather: 600 } // 초
+const REFRESH = { air: 600, incidents: 120, traffic: 120, cctv: 300, weather: 600, districts: 600 } // 초
 
 // 서버에서 실시간 자료를 받아 오고, 정해진 간격으로 새로 받는다.
 export default function useLive() {

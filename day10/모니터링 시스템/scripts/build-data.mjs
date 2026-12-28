@@ -35,7 +35,7 @@ const getOsm = async (name, query) =>
     await cached(name, () =>
       fetch('https://overpass-api.de/api/interpreter', {
         method: 'POST',
-        headers: { 'User-Agent': 'daegu-monitor-study' },
+        headers: { 'User-Agent': 'osm-data-script' },
         body: new URLSearchParams({ data: `[out:json][timeout:250];${DAEGU}${query}` }),
       }),
     ),
@@ -373,6 +373,71 @@ async function buildCctv() {
   await save('daegu-cctv.json', { source: 'osm', items })
 }
 
+// ---- 7. 도시철도 노선과 역 ----
+
+async function buildSubway() {
+  const items = await getOsm(
+    'subway.json',
+    'rel["route"~"^(subway|monorail)$"](area.a)->.r;(.r;node(around.r:200)["railway"="station"]["station"~"^(subway|monorail)$"];);out geom;',
+  )
+  const lines = [1, 2, 3].map((number) => {
+    // 방향마다 관계가 하나씩 있으므로 한쪽만 쓴다.
+    const relation = items.find((item) => item.type === 'relation' && item.tags.ref === String(number))
+    const gap = ([a, b], [c, d]) => Math.hypot(a - c, b - d)
+    const [first, second, ...rest] = relation.members.filter((m) => m.type === 'way').map((m) => line(m.geometry))
+    // 첫 조각은 끝이 둘째 조각 쪽을 보게 놓고, 나머지는 방향을 맞춰 차례로 잇는다.
+    const toSecond = (point) => Math.min(gap(point, second[0]), gap(point, second.at(-1)))
+    const points = toSecond(first[0]) < toSecond(first.at(-1)) ? first.reverse() : first
+    for (const part of [second, ...rest]) {
+      if (gap(points.at(-1), part.at(-1)) < gap(points.at(-1), part[0])) part.reverse()
+      points.push(...part.slice(1))
+    }
+    return feature(
+      { line: number, color: relation.tags.colour },
+      { type: 'LineString', coordinates: simplify(points, 0.00002) },
+    )
+  })
+
+  // 역은 가까운 노선 위로 옮기고, 이름이 같은 환승역은 하나로 합친다.
+  const stations = new Map()
+  for (const { type, tags, lon, lat } of items) {
+    if (type !== 'node' || !tags.name) continue
+    const near = lines
+      .map(({ properties, geometry }) => ({ line: properties.line, ...snap([lon, lat], geometry.coordinates) }))
+      .filter(({ distance }) => distance < 0.0022)
+      .sort((a, b) => a.distance - b.distance)
+    if (!near.length) continue
+    const name = tags.name.endsWith('역') ? tags.name : `${tags.name}역`
+    const station = stations.get(name) ?? { lines: new Set(), spot: near[0].spot }
+    const isTransfer = ['반월당역', '청라언덕역', '명덕역'].includes(name)
+    for (const { line: number } of isTransfer ? near : near.slice(0, 1)) station.lines.add(number)
+    stations.set(name, station)
+  }
+  const points = [...stations].map(([name, { lines: numbers, spot }]) =>
+    feature({ name, lines: [...numbers].sort() }, { type: 'Point', coordinates: spot }),
+  )
+  await save('daegu-subway.geojson', collection([...lines, ...points]))
+  for (const { properties, geometry } of lines) {
+    const count = points.filter((p) => p.properties.lines.includes(properties.line)).length
+    const jump = Math.max(...geometry.coordinates.slice(1).map((p, i) => Math.hypot(p[0] - geometry.coordinates[i][0], p[1] - geometry.coordinates[i][1])))
+    console.log(`  ${properties.line}호선 역 ${count}개, 가장 긴 직선 ${(jump * 100).toFixed(1)}km`)
+  }
+}
+
+// 선 위에서 점과 가장 가까운 자리
+function snap([x, y], points) {
+  let best = { distance: Infinity }
+  for (let i = 1; i < points.length; i += 1) {
+    const [[ax, ay], [bx, by]] = [points[i - 1], points[i]]
+    const length = (bx - ax) ** 2 + (by - ay) ** 2 || 1
+    const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / length))
+    const spot = [ax + (bx - ax) * t, ay + (by - ay) * t]
+    const distance = Math.hypot(spot[0] - x, spot[1] - y)
+    if (distance < best.distance) best = { distance, spot: spot.map((v) => round(v)) }
+  }
+  return best
+}
+
 await fs.mkdir(CACHE, { recursive: true })
 await fs.mkdir(OUT, { recursive: true })
 await fs.mkdir('public/textures', { recursive: true })
@@ -382,3 +447,4 @@ await buildTerrain()
 await buildBuildings()
 await buildMap()
 await buildCctv()
+await buildSubway()

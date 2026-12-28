@@ -3,12 +3,15 @@ import { Vector3 } from 'three'
 import { Canvas } from '@react-three/fiber'
 import { GRADES, INCIDENT_COLORS, getGrade } from './lib/air.js'
 import { findDistrict, toGlobe, toKorea, toMap } from './lib/geo.js'
+import LANDMARKS from './lib/landmarks.js'
 import useLive from './lib/useLive.js'
 import useMapData from './lib/useMapData.js'
+import { getCloseUp } from './lib/zones.js'
 import CameraRig from './three/CameraRig.jsx'
 import City from './three/City.jsx'
 import Globe from './three/Globe.jsx'
 import LabelTracker from './three/LabelTracker.jsx'
+import DistrictPanel from './ui/DistrictPanel.jsx'
 import Panel from './ui/Panel.jsx'
 import Source from './ui/Source.jsx'
 import Summary from './ui/Summary.jsx'
@@ -40,16 +43,20 @@ export default function App() {
   const [tab, setTab] = useState('air')
   const [selectedId, setSelectedId] = useState(null)
   const [focus, setFocus] = useState(null)
-  const [layers, setLayers] = useState({ air: true, traffic: true, incidents: true, cctv: true, buildings: true })
+  const [layers, setLayers] = useState({ air: true, traffic: true, incidents: true, cctv: true, buildings: true, subway: true, landmarks: true })
   const [infoOpen, setInfoOpen] = useState(true) // 정보 창을 펼쳤는지
   const [mapOnly, setMapOnly] = useState(false) // 지도만 보기
   const [sunMode, setSunMode] = useState('now') // 지도의 시간. 'now', 'day', 'night'
+  const [zones, setZones] = useState(false) // 구 영역 보기
+  const [district, setDistrict] = useState(null) // 정보 창을 연 구의 이름
+  const pickDistrict = useRef(null) // 지도에서 누른 곳의 구를 찾는 함수. Zones가 넣어 준다
   const [buildings, setBuildings] = useState('loading')
   const stage = useRef({ mix: 0, yaw: 0, pitch: 0 }) // 지구본(0) ↔ 한반도 모형(1), 모형을 돌린 각도
   const veil = useRef()
   const labelBox = useRef()
   const isBare = mapOnly && view !== 'globe' // 정보 창, 핀, 이름표를 모두 숨긴다
   const showInfo = infoOpen && !isBare
+  const showDistrict = Boolean(district) && !isBare
   const canEnter = Boolean(data.terrain && data.districts)
 
   // ITS 인증키가 있으면 영상 주소가 있는 실시간 목록을, 없으면 파일에 저장된 위치를 쓴다.
@@ -91,10 +98,20 @@ export default function App() {
   // 지도 위 이름표. 보고 있는 곳에 따라 대한민국, 시도, 구·군이 나온다.
   const labels = useMemo(() => {
     if (scene === 'city') {
-      return data.districts.features.map(({ properties: { name, center } }) => {
+      // 먼저 나온 이름표가 자리를 차지하고, 겹치는 뒤쪽 이름표는 숨는다.
+      // reach는 이름표가 보이기 시작하는 카메라와의 거리(km)
+      const make = (type, name, center, height, more) => {
         const [x, z] = toMap(...center)
-        return { name, center, spot: new Vector3(x, data.terrain.ground(...center) + 0.1, z) }
-      })
+        return { type, name, center, spot: new Vector3(x, data.terrain.ground(...center) + height, z), ...more }
+      }
+      const stations = data.subway?.features.filter((f) => f.geometry.type === 'Point') ?? []
+      return [
+        ...(layers.landmarks ? LANDMARKS.map(([name, lon, lat, height]) => make('landmark', name, [lon, lat], height, { reach: 15 })) : []),
+        ...data.districts.features.map(({ properties: p }) => make('district', p.name, p.center, 0.1)),
+        ...(layers.subway
+          ? stations.map(({ properties: p, geometry }) => make('station', p.name, geometry.coordinates, 0.1, { reach: 6, lines: p.lines }))
+          : []),
+      ]
     }
     if (!earthReady) return []
     if (view === 'globe') return [{ name: '대한민국', spot: toGlobe(127.8, 36.2, 20) }]
@@ -102,16 +119,26 @@ export default function App() {
       return Object.entries(SIDO_SPOTS).map(([name, spot]) => ({ name, spot: toKorea(...spot, 4) }))
     }
     return []
-  }, [scene, view, earthReady, data.districts, data.terrain])
-  const spots = useMemo(() => labels.map((label) => label.spot), [labels])
+  }, [scene, view, earthReady, data.districts, data.terrain, data.subway, layers.landmarks, layers.subway])
 
-  const flyTo = ([lon, lat]) => {
+  const flyTo = ([lon, lat], distance = 3.1, seconds = 1.6) => {
     const [x, z] = toMap(lon, lat)
-    setFocus({ x, y: data.terrain.ground(lon, lat), z })
+    setFocus({ x, y: data.terrain.ground(lon, lat), z, distance, seconds })
+    setDistrict(null)
+  }
+
+  // 구를 고르면 구 크기에 맞춰 1~2.5km까지 2초 동안 다가가고 정보 창을 연다.
+  const openDistrict = (name) => {
+    const found = data.districts.features.find((f) => f.properties.name === name)
+    flyTo(found.properties.center, getCloseUp(found), 2)
+    setSelectedId(null)
+    setZones(true)
+    setDistrict(name)
   }
 
   const select = (type, id) => {
     setTab(type)
+    setDistrict(null)
     if (type === tab && id === selectedId) {
       setSelectedId(null) // 다시 누르면 닫는다
       return
@@ -136,6 +163,8 @@ export default function App() {
     setTrip((count) => count + 1)
     setSelectedId(null)
     setFocus(null)
+    setDistrict(null)
+    if (next !== 'daegu') setZones(false)
   }
   const enterKorea = () => go('korea')
   const enterDaegu = () => canEnter && go('daegu')
@@ -144,7 +173,12 @@ export default function App() {
 
   return (
     <div className="app">
-      <Canvas flat dpr={[1, 1.75]} camera={{ fov: 42, near: 0.001, far: 120, position: [0, 0, 3.4] }} fallback={<p className="error">이 브라우저에서는 3D 화면을 볼 수 없습니다.</p>}>
+      <Canvas
+        flat
+        onPointerMissed={(event) => {
+          if (event.type === 'click' && !isBare) pickDistrict.current?.(event)
+        }}
+        dpr={[1, 1.75]} camera={{ fov: 42, near: 0.001, far: 120, position: [0, 0, 3.4] }} fallback={<p className="error">이 브라우저에서는 3D 화면을 볼 수 없습니다.</p>}>
         {/* 배경색은 지구본 화면에서는 Globe가, 대구 화면에서는 Sky가 바꾼다 */}
         <color key={scene} attach="background" args={[scene === 'globe' ? '#000000' : '#101a21']} />
         {scene === 'globe' && (
@@ -169,14 +203,23 @@ export default function App() {
           onBuildings={setBuildings}
           sunMode={sunMode}
           weather={live.weather}
+          zones={zones}
+          district={district}
+          onPickDistrict={openDistrict}
+          pickRef={pickDistrict}
         />
-        <CameraRig showInfo={showInfo} view={view} trip={trip} scene={scene} onScene={onScene} focus={focus} onMoving={setMoving} stage={stage} veil={veil} />
-        <LabelTracker box={labelBox} spots={spots} scene={scene} view={view} stage={stage} />
+        <CameraRig showInfo={showInfo || showDistrict} view={view} trip={trip} scene={scene} onScene={onScene} focus={focus} onMoving={setMoving} stage={stage} veil={veil} />
+        <LabelTracker box={labelBox} labels={labels} scene={scene} view={view} stage={stage} />
       </Canvas>
       <div ref={labelBox} className="labels" hidden={isBare}>
-        {labels.map(({ name, center }) => {
+        {labels.map(({ type, name, center, lines }) => {
           if (scene === 'city') {
-            return <button key={name} type="button" className="district" onClick={() => flyTo(center)}>{name}</button>
+            return (
+              <button key={`${type} ${name}`} type="button" className={type} onClick={() => (type === 'district' ? openDistrict(name) : flyTo(center))}>
+                {lines?.map((line) => <i key={line} className={`line-${line}`}>{line}</i>)}
+                {name}
+              </button>
+            )
           }
           if (name === '대한민국') {
             return <button key={name} type="button" className="place country" onClick={enterKorea}>{name}</button>
@@ -217,7 +260,7 @@ export default function App() {
       {view === 'daegu' && scene === 'city' && (
         <button type="button" className="back" onClick={() => go('korea')}>← 한반도로</button>
       )}
-      {!infoOpen && !isBare && (view === 'korea' || (view === 'daegu' && scene === 'city')) && (
+      {!infoOpen && !isBare && !showDistrict && (view === 'korea' || (view === 'daegu' && scene === 'city')) && (
         <button type="button" className={view === 'korea' ? 'open-info is-left' : 'open-info'} onClick={() => setInfoOpen(true)}>
           정보 펼치기
         </button>
@@ -246,11 +289,29 @@ export default function App() {
           onOpen={(next) => {
             setTab(next)
             setSelectedId(null)
+            setDistrict(null)
             setInfoOpen(true)
           }}
         />
       )}
-      {view === 'daegu' && scene === 'city' && showInfo && (
+      {view === 'daegu' && scene === 'city' && (
+        <button
+          type="button"
+          className={`map-only zone-toggle${showInfo || showDistrict ? ' is-beside' : ''}`}
+          aria-pressed={zones}
+          onClick={() => {
+            setZones(!zones)
+            if (zones) go('daegu') // 끄면 도시 전체 화면으로 돌아간다
+          }}
+        >
+          구 영역
+        </button>
+      )}
+      {zones && !showDistrict && !isBare && view === 'daegu' && scene === 'city' && <p className="hint zone-hint">구를 누르면 다가가서 정보를 보여줍니다.</p>}
+      {view === 'daegu' && scene === 'city' && showDistrict && (
+        <DistrictPanel name={district} weather={live.districts} air={air} population={data.population} onClose={() => go('daegu')} />
+      )}
+      {view === 'daegu' && scene === 'city' && showInfo && !showDistrict && (
         <Panel
           sunMode={sunMode}
           onSunMode={setSunMode}
@@ -273,7 +334,7 @@ export default function App() {
       <footer>
         {scene === 'globe'
           ? '지구 NASA Blue Marble · 경계 Natural Earth · 대기질 한국환경공단 에어코리아(확정 전 실시간 자료)'
-          : <>지도 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> 기여자 · 지형 AWS Terrain Tiles · 대기질 에어코리아(확정 전 실시간 자료) · 교통 대구광역시 · CCTV 국가교통정보센터 · 날씨 기상청 · 높이 2배 강조</>}
+          : <>지도 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> 기여자 · 지형 AWS Terrain Tiles · 대기질 에어코리아(확정 전 실시간 자료) · 교통 대구광역시 · CCTV 국가교통정보센터 · 날씨 기상청 · 인구 행정안전부 · 높이 2배 강조</>}
       </footer>
     </div>
   )

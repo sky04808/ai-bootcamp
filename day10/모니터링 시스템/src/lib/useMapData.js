@@ -7,6 +7,8 @@ const FILES = {
   districts: 'daegu-districts.geojson',
   map: 'daegu-wide-map.geojson',
   cctv: 'daegu-cctv.json',
+  subway: 'daegu-subway.geojson',
+  population: 'daegu-population.json',
 }
 
 // 지형은 계산이 많아 terrain.worker.js가 만든다.

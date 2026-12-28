@@ -156,7 +156,7 @@ function makeBorder(districts, ground) {
   return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(points, 3))
 }
 
-export default function Land({ terrain, map, districts }) {
+export default function Land({ terrain, map, districts, showBorder }) {
   const land = useMemo(() => makeLand(terrain), [terrain])
   const border = useMemo(() => makeBorder(districts, terrain.ground), [districts, terrain])
   const texture = useMemo(() => map && paintLand(terrain, map, districts), [terrain, map, districts])
@@ -174,7 +174,7 @@ export default function Land({ terrain, map, districts }) {
           onBeforeCompile={(shader) => addRelief(shader, relief)}
         />
       </mesh>
-      <lineSegments geometry={border} raycast={() => null}>
+      <lineSegments geometry={border} visible={showBorder} raycast={() => null}>
         <lineBasicMaterial color="#f3efe4" transparent opacity={0.5} />
       </lineSegments>
     </>

@@ -44,7 +44,15 @@ function makeRoads(map, ground) {
   return { geometry, names }
 }
 
-export default function Roads({ map, ground, traffic, showTraffic, selected }) {
+// 밤에는 도로도 조금 어둡게 한다. 소통 색은 알아볼 수 있을 만큼 남긴다.
+function addNight(shader, night) {
+  shader.uniforms.night = night
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform float night;')
+    .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1.0 - 0.45 * night;')
+}
+
+export default function Roads({ night, map, ground, traffic, showTraffic, selected }) {
   const { geometry, names } = useMemo(() => makeRoads(map, ground), [map, ground])
 
   // 소통 상태가 바뀌면 색만 다시 칠한다.
@@ -62,7 +70,14 @@ export default function Roads({ map, ground, traffic, showTraffic, selected }) {
 
   return (
     <mesh geometry={geometry} raycast={() => null}>
-      <meshBasicMaterial vertexColors side={DoubleSide} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
+      <meshBasicMaterial
+        vertexColors
+        side={DoubleSide}
+        polygonOffset
+        polygonOffsetFactor={-2}
+        polygonOffsetUnits={-2}
+        onBeforeCompile={(shader) => addNight(shader, night)}
+      />
     </mesh>
   )
 }

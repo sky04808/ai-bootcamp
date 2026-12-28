@@ -44,3 +44,8 @@ export const sampleTraffic = () => ({
 export const sampleWeather = () => ({
   source: 'sample', text: '맑음', falling: null, cloudy: false, temperature: 18, wind: 2,
 })
+
+export const sampleDistrictWeather = (names) => ({
+  source: 'sample',
+  districts: Object.fromEntries(names.map((name, i) => [name, { text: i % 3 ? '맑음' : '구름 많음', temperature: 16 + (i % 4), wind: 1 + (i % 3) }])),
+})

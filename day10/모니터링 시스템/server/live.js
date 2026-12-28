@@ -1,4 +1,4 @@
-import { sampleAir, sampleIncidents, sampleTraffic, sampleWeather } from './sample.js'
+import { sampleAir, sampleIncidents, sampleDistrictWeather, sampleTraffic, sampleWeather } from './sample.js'
 import stations from './stations.js'
 
 // 공공데이터 API를 부르는 곳. 브라우저가 아니라 서버에서 실행되므로 인증키가 드러나지 않는다.
@@ -178,14 +178,20 @@ export async function getCctv({ ITS_KEY: key }) {
   }
 }
 
+// 구·군마다의 기상청 격자 번호 [nx, ny]. 시가지의 경도·위도를 기상청 격자 공식으로 바꾼 값이다.
+const CITY_GRID = [89, 90]
+const GRIDS = {
+  중구: [89, 90], 동구: [89, 91], 서구: [88, 90], 남구: [89, 90], 북구: [89, 91],
+  수성구: [90, 90], 달서구: [88, 90], 달성군: [87, 89], 군위군: [88, 99],
+}
+
 // 날씨: 기상청. 지금 값은 관측(초단기실황), 하늘 상태는 예보(초단기예보)에서 가져온다.
-async function getWeather({ DATA_GO_KR_KEY: key }) {
-  if (!key) return sampleWeather()
+async function readWeather(key, [nx, ny]) {
   // 매시 정각 자료가 40분쯤 뒤에 나오므로 45분 전을 기준으로 부른다. 한국 시각은 UTC보다 9시간 빠르다.
   const base = new Date(Date.now() + 9 * 60 * MINUTE - 45 * MINUTE).toISOString()
   const call = (operation, minute) =>
     callDataGo(`/1360000/VilageFcstInfoService_2.0/${operation}`, key, {
-      dataType: 'JSON', pageNo: 1, numOfRows: 60, nx: 89, ny: 90, // 대구의 기상청 격자 번호
+      dataType: 'JSON', pageNo: 1, numOfRows: 60, nx, ny,
       base_date: base.slice(0, 10).replaceAll('-', ''), base_time: base.slice(11, 13) + minute,
     })
   const [seen, forecast] = await Promise.all([
@@ -205,12 +211,39 @@ async function getWeather({ DATA_GO_KR_KEY: key }) {
   const sky = Number(forecast.items.find((item) => item.category === 'SKY')?.fcstValue)
   const [text, falling] = RAIN[read('PTY')] ?? [SKY[sky] ?? '날씨', null]
   return {
-    source: 'live',
     text,
     falling, // 'rain', 'snow', 'both' 또는 null
     cloudy: Boolean(falling) || sky === 4,
     temperature: read('T1H'),
     wind: read('WSD'),
+  }
+}
+
+async function getWeather({ DATA_GO_KR_KEY: key }) {
+  if (!key) return sampleWeather()
+  return { source: 'live', ...(await readWeather(key, CITY_GRID)) }
+}
+
+// 구·군별 날씨. 격자가 같은 구는 한 번만 부르고, 받지 못한 구는 빼고 보낸다.
+async function getDistrictWeather({ DATA_GO_KR_KEY: key }) {
+  if (!key) return sampleDistrictWeather(Object.keys(GRIDS))
+  const grids = new Map(Object.values(GRIDS).map((grid) => [grid.join(), grid]))
+  const results = new Map()
+  await Promise.all(
+    [...grids].map(async ([id, grid]) => {
+      try {
+        results.set(id, await readWeather(key, grid))
+      } catch (error) {
+        console.warn('[districts]', id, error.message)
+      }
+    }),
+  )
+  if (!results.size) throw new Error('구별 날씨를 받지 못했습니다.')
+  const districts = Object.entries(GRIDS).flatMap(([name, grid]) => (results.has(grid.join()) ? [[name, results.get(grid.join())]] : []))
+  return {
+    source: 'live',
+    districts: Object.fromEntries(districts),
+    ...(results.size < grids.size && { message: '일부 구의 날씨를 받지 못했습니다.' }),
   }
 }
 
@@ -221,6 +254,7 @@ const LOADERS = {
   traffic: [getTraffic, 2 * MINUTE],
   cctv: [getCctv, 5 * MINUTE],
   weather: [getWeather, 10 * MINUTE],
+  districts: [getDistrictWeather, 10 * MINUTE],
 }
 const cache = new Map()
 
@@ -231,7 +265,7 @@ export async function getLive(type, env) {
   if (old && Date.now() - old.updatedAt < life) return old
   try {
     const result = { ...(await load(env)), updatedAt: Date.now() }
-    cache.set(type, result)
+    if (!result.message) cache.set(type, result) // 덜 받은 결과는 기억하지 않고 다음에 다시 받는다
     return result
   } catch (error) {
     // 오류 문구에 인증키가 섞여 나가지 않도록 지운다.

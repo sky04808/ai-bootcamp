@@ -151,11 +151,16 @@ export default function Panel({ live, cctv, tab, onTab, selectedId, onSelect, la
       <div className="panel-foot">
         {tab === 'air' && <Legend items={GRADES} />}
         {tab === 'traffic' && <Legend items={Object.values(TRAFFIC)} />}
-        <label>
-          <input type="checkbox" checked={layers.buildings} onChange={() => onLayer('buildings')} />
-          건물 {buildings === 'loading' && '(만드는 중)'}
-          {buildings === 'failed' && '(불러오지 못함)'}
-        </label>
+        <div className="switches" role="group" aria-label="지도에 보일 것">
+          {[['buildings', '건물'], ['subway', '지하철'], ['landmarks', '이름표']].map(([id, name]) => (
+            <label key={id}>
+              <input type="checkbox" checked={layers[id]} onChange={() => onLayer(id)} />
+              {name}
+            </label>
+          ))}
+        </div>
+        {buildings === 'loading' && <p className="note">건물을 만드는 중입니다.</p>}
+        {buildings === 'failed' && <p className="note is-error">건물을 불러오지 못했습니다.</p>}
         <div className="sun" role="group" aria-label="지도의 시간">
           {[['now', '지금 시각'], ['day', '낮'], ['night', '밤']].map(([id, name]) => (
             <button key={id} type="button" aria-pressed={sunMode === id} onClick={() => onSunMode(id)}>{name}</button>

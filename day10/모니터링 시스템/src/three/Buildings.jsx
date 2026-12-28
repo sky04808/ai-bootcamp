@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
-import { BufferAttribute, BufferGeometry } from 'three'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { BufferAttribute, BufferGeometry, MathUtils } from 'three'
+import { useFrame } from '@react-three/fiber'
+import { getGlow } from '../lib/zones.js'
 
 // 건물 벽에 밤에만 켜지는 창문 불빛을 그린다.
 function addWindows(shader, night) {
@@ -34,39 +36,62 @@ function addWindows(shader, night) {
     )
 }
 
-export default function Buildings({ night, onState }) {
-  const [geometry, setGeometry] = useState(null)
+// 대구의 건물. 구별로 나뉘어 있어 구 영역을 켜면 구마다 밝기가 따로 바뀐다.
+//   zones: 구 영역을 켰는지,  selected: 고른 구의 순서 (없으면 -1)
+export default function Buildings({ night, onState, zones, selected }) {
+  const [parts, setParts] = useState([])
+  const materials = useRef([])
+  const calm = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
+
+  useFrame(({ clock }, delta) => {
+    materials.current.forEach((material, i) => {
+      if (!material) return
+      const isZone = zones && i < parts.length - 1 // 마지막은 어느 구에도 들지 않는 건물
+      const light = isZone ? 0.3 + 0.85 * getGlow(i, clock.elapsedTime, selected, calm) : 1
+      material.color.setScalar(MathUtils.damp(material.color.r, light, 8, Math.min(delta, 0.05)))
+    })
+  })
 
   useEffect(() => {
     const worker = new Worker(new URL('./buildings.worker.js', import.meta.url), { type: 'module' })
-    let made
+    let made = []
     worker.onmessage = ({ data }) => {
       worker.terminate()
       if (data.failed) {
         onState('failed')
         return
       }
-      made = new BufferGeometry()
-      made.setAttribute('position', new BufferAttribute(data.position, 3))
-      made.setAttribute('normal', new BufferAttribute(data.normal, 3, true))
-      made.setAttribute('color', new BufferAttribute(data.color, 3, true))
-      made.setIndex(new BufferAttribute(data.index, 1))
-      setGeometry(made)
+      // 점은 모두 함께 쓰고, 그리는 범위만 구별로 다르다.
+      const position = new BufferAttribute(data.position, 3)
+      const normal = new BufferAttribute(data.normal, 3, true)
+      const color = new BufferAttribute(data.color, 3, true)
+      const index = new BufferAttribute(data.index, 1)
+      made = data.ranges.map(({ start, count }) => {
+        const geometry = new BufferGeometry()
+        geometry.setAttribute('position', position).setAttribute('normal', normal).setAttribute('color', color)
+        geometry.setIndex(index).setDrawRange(start, count)
+        return geometry
+      })
+      setParts(made)
       onState('ready')
     }
     worker.onerror = () => onState('failed')
     return () => {
       worker.terminate()
-      made?.dispose()
+      made.forEach((geometry) => geometry.dispose())
     }
   }, [onState])
 
-  return (
-    geometry && (
-      // 건물은 누를 일이 없으므로 마우스 검사에서 뺀다. (수가 많아 느려진다)
-      <mesh geometry={geometry} raycast={() => null}>
-        <meshLambertMaterial vertexColors onBeforeCompile={(shader) => addWindows(shader, night)} />
-      </mesh>
-    )
-  )
+  return parts.map((geometry, i) => (
+    // 건물은 누를 일이 없으므로 마우스 검사에서 뺀다. (수가 많아 느려진다)
+    <mesh key={geometry.uuid} geometry={geometry} raycast={() => null} frustumCulled={false}>
+      <meshLambertMaterial
+        ref={(material) => {
+          materials.current[i] = material
+        }}
+        vertexColors
+        onBeforeCompile={(shader) => addWindows(shader, night)}
+      />
+    </mesh>
+  ))
 }

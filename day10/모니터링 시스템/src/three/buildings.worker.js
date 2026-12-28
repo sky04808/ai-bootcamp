@@ -1,5 +1,5 @@
 import { ShapeUtils, Vector2 } from 'three'
-import { RAISE, createGround, loadTerrain, toMap } from '../lib/geo.js'
+import { RAISE, createGround, findDistrict, loadTerrain, toMap } from '../lib/geo.js'
 
 // 건물 4만여 개를 한 덩어리의 3D 모양으로 만든다.
 // 오래 걸리는 계산이라 화면이 멈추지 않도록 별도의 일꾼(Web Worker)에서 한다.
@@ -15,11 +15,20 @@ async function getJson(url) {
 }
 
 async function build() {
-  const [buildings, { terrain }] = await Promise.all([
+  const [buildings, districts, { terrain }] = await Promise.all([
     getJson('/data/daegu-buildings.geojson'),
+    getJson('/data/daegu-districts.geojson'),
     loadTerrain('/data/daegu-terrain.png'),
   ])
   const ground = createGround(terrain)
+
+  // 구마다 따로 밝기를 바꿀 수 있도록 같은 구의 건물끼리 이어서 만든다. 마지막 묶음은 어느 구에도 들지 않는 건물이다.
+  const count = districts.features.length
+  const groups = Array.from({ length: count + 1 }, () => ({ buildings: [] }))
+  for (const building of buildings.features) {
+    const index = findDistrict(districts, ...building.geometry.coordinates[0][0])
+    groups[index < 0 ? count : index].buildings.push(building)
+  }
 
   let vertexCount = 0
   let indexCount = 0
@@ -41,7 +50,7 @@ async function build() {
     v += 1
   }
 
-  for (const { properties, geometry } of buildings.features) {
+  const addBuilding = ({ properties, geometry }) => {
     const corners = geometry.coordinates[0].slice(0, -1)
     const outline = corners.map(([lon, lat]) => new Vector2(...toMap(lon, lat)))
     // 벽이 바깥을 보도록 도는 방향을 맞춘다.
@@ -71,8 +80,13 @@ async function build() {
       n += 3
     }
   }
+  const ranges = groups.map((group) => {
+    const start = n
+    group.buildings.forEach(addBuilding)
+    return { start, count: n - start }
+  })
   const used = index.slice(0, n)
-  self.postMessage({ position, normal, color, index: used, count: buildings.features.length }, [
+  self.postMessage({ position, normal, color, index: used, ranges }, [
     position.buffer, normal.buffer, color.buffer, used.buffer,
   ])
 }

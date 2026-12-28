@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "data": "node scripts/build-data.mjs",
     "cctv": "node scripts/save-cctv.mjs",
-    "stations": "node scripts/save-stations.mjs"
+    "stations": "node scripts/save-stations.mjs",
+    "population": "node scripts/save-population.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

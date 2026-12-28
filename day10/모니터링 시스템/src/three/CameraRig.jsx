@@ -38,7 +38,7 @@ const north = new Vector3()
 //   showInfo: 정보 창이 펼쳐져 있는지. 창이 가리는 만큼 지도의 중심을 옮긴다
 //   trip    : 위치 버튼을 누른 횟수. 같은 곳을 다시 눌러도 그 자리로 돌아가게 한다
 //   scene   : 지금 보이는 3D 화면. 'globe' 또는 'city'
-//   focus   : 대구 지도에서 다가갈 위치 { x, y, z }
+//   focus   : 대구 지도에서 다가갈 위치와 거리(km), 걸리는 시간(초) { x, y, z, distance, seconds }
 //   stage   : 지구본과 한반도 모형이 함께 보는 값 { mix, yaw, pitch }
 //   veil    : 두 화면이 바뀌는 순간을 가리는 옅은 막 (화면 요소의 ref)
 export default function CameraRig({ showInfo, view, trip, scene, onScene, focus, onMoving, stage, veil }) {
@@ -136,14 +136,14 @@ export default function CameraRig({ showInfo, view, trip, scene, onScene, focus,
     if (!focus || sceneRef.current !== 'city') return
     const { position, target } = city.current
     const to = new Vector3(focus.x, focus.y, focus.z)
-    const back = position.clone().sub(target).setY(0).normalize().multiplyScalar(2.6)
+    const back = position.clone().sub(target).setY(0).normalize().multiplyScalar(focus.distance * 0.84)
     const fromPosition = position.clone()
     const fromTarget = target.clone()
-    const toPosition = to.clone().add(back).setY(focus.y + 1.7)
+    const toPosition = to.clone().add(back).setY(focus.y + focus.distance * 0.55)
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     move.current = {
       time: 0,
-      seconds: calm ? 0.01 : 1.6,
+      seconds: calm ? 0.01 : focus.seconds,
       curve: ease,
       step: (t) => {
         position.lerpVectors(fromPosition, toPosition, t)

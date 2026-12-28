@@ -17,6 +17,8 @@ const KM_PER_LON = 111.32 * Math.cos(MathUtils.degToRad(CENTER.lat))
 // 경도, 위도 → 대구 지도의 [x, z]. 북쪽이 -z다.
 export const toMap = (lon, lat) => [(lon - CENTER.lon) * KM_PER_LON, (CENTER.lat - lat) * KM_PER_LAT]
 
+export const toLonLat = (x, z) => [CENTER.lon + x / KM_PER_LON, CENTER.lat - z / KM_PER_LAT]
+
 // 경도, 위도, 높이(km) → 지구본 위의 점
 export function toGlobe(lon, lat, height = 0, target = new Vector3()) {
   const a = MathUtils.degToRad(lon + 180)
