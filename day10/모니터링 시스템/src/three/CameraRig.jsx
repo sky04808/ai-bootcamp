@@ -23,6 +23,9 @@ const [SWAP_X, SWAP_Z] = toMap(SWAP.lon, SWAP.lat)
 const [HOME_X, HOME_Z] = toMap(128.588, 35.843)
 const HOME_SIDE = 10 * Math.SQRT1_2
 const HOME = { position: new Vector3(HOME_X, HOME_SIDE, HOME_Z + HOME_SIDE), target: new Vector3(HOME_X, 0, HOME_Z) }
+// CCTV를 켰을 때 대구 전체를 보는 자리. 평소보다 약 20km 더 높다.
+const [WIDE_X, WIDE_Z] = toMap(128.6, 35.9)
+const WIDE = { position: new Vector3(WIDE_X, 27, WIDE_Z + 21), target: new Vector3(WIDE_X, 0, WIDE_Z) }
 const TOP = { position: new Vector3(SWAP_X, SWAP.height, SWAP_Z + 0.4), target: new Vector3(SWAP_X, 0, SWAP_Z) }
 
 const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2)
@@ -39,6 +42,7 @@ const north = new Vector3()
 //   trip    : 위치 버튼을 누른 횟수. 같은 곳을 다시 눌러도 그 자리로 돌아가게 한다
 //   scene   : 지금 보이는 3D 화면. 'globe' 또는 'city'
 //   focus   : 대구 지도에서 다가갈 위치와 거리(km), 걸리는 시간(초) { x, y, z, distance, seconds }
+//             또는 { pose }. 'wide'는 대구 전체, 'back'은 wide로 가기 전에 보던 자리
 //   stage   : 지구본과 한반도 모형이 함께 보는 값 { mix, yaw, pitch }
 //   veil    : 두 화면이 바뀌는 순간을 가리는 옅은 막 (화면 요소의 ref)
 export default function CameraRig({ showInfo, view, trip, scene, onScene, focus, onMoving, stage, veil }) {
@@ -50,6 +54,7 @@ export default function CameraRig({ showInfo, view, trip, scene, onScene, focus,
   const zoomTo = useRef(GLOBE_POSES.globe.height) // 휠로 정한 높이. 카메라가 부드럽게 따라간다
   const shift = useRef({ x: 0, y: 0 }) // 정보 창을 피해 화면의 중심을 옮긴 정도
   const sceneRef = useRef(scene)
+  const before = useRef(null) // 대구 전체를 보기 전의 자리 { position, target }
 
   useEffect(() => {
     if (!trip) return // 첫 화면은 이미 제자리다
@@ -135,11 +140,20 @@ export default function CameraRig({ showInfo, view, trip, scene, onScene, focus,
   useEffect(() => {
     if (!focus || sceneRef.current !== 'city') return
     const { position, target } = city.current
-    const to = new Vector3(focus.x, focus.y, focus.z)
-    const back = position.clone().sub(target).setY(0).normalize().multiplyScalar(focus.distance * 0.84)
+    let to
+    let toPosition
+    if (focus.pose) {
+      if (focus.save) before.current = { position: position.clone(), target: target.clone() }
+      const spot = focus.pose === 'wide' ? WIDE : (before.current ?? HOME)
+      to = spot.target.clone()
+      toPosition = spot.position.clone()
+    } else {
+      to = new Vector3(focus.x, focus.y, focus.z)
+      const back = position.clone().sub(target).setY(0).normalize().multiplyScalar(focus.distance * 0.84)
+      toPosition = to.clone().add(back).setY(focus.y + focus.distance * 0.55)
+    }
     const fromPosition = position.clone()
     const fromTarget = target.clone()
-    const toPosition = to.clone().add(back).setY(focus.y + focus.distance * 0.55)
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     move.current = {
       time: 0,

@@ -37,8 +37,8 @@ nav button[aria-current] { background: var(--paper); color: var(--night); font-w
 
 .map-only { padding: 12px 14px; border-radius: 8px; background: var(--panel); font-size: 14px; }
 .map-only[aria-pressed='true'] { background: var(--paper); color: var(--night); font-weight: 600; }
-.zone-toggle { position: absolute; top: 20px; right: 126px; z-index: 10; }
-.zone-toggle.is-beside { right: 372px; }
+.map-toggles { position: absolute; top: 20px; right: 126px; z-index: 10; display: flex; gap: 8px; }
+.map-toggles.is-beside { right: 372px; }
 .hint.zone-hint { left: 24px; right: auto; bottom: 56px; padding: 9px 14px; border-radius: 8px; background: var(--panel); color: var(--paper); font-size: 14px; }
 .open-info { position: absolute; top: 20px; right: 20px; z-index: 10; padding: 12px 14px; border-radius: 8px; background: var(--panel); font-size: 14px; }
 .open-info.is-left { top: auto; right: auto; left: 24px; bottom: 56px; }
@@ -159,11 +159,20 @@ input { accent-color: var(--signal); width: 16px; height: 16px; }
 .row i, .legend i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
 .row.is-selected { background: #20343f; }
 .detail { padding: 0 18px 14px 38px; }
-.detail:has(.video) { padding-left: 18px; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; font-size: 13px; }
 dt { color: var(--soft); }
 dd { overflow-wrap: anywhere; }
-.video { display: block; width: 100%; aspect-ratio: 16 / 10; background: #000; border-radius: 6px; }
+.cctv-window {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 30;
+  width: min(640px, calc(100% - 28px)); background: var(--panel); border-radius: 12px; overflow: hidden; box-shadow: 0 18px 50px rgb(0 0 0 / 0.5);
+}
+.cctv-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 10px 14px 18px; }
+.cctv-head h2 { font-size: 18px; }
+.cctv-head p { margin-top: 4px; color: var(--soft); font-size: 13px; font-variant-numeric: tabular-nums; }
+.cctv-head button { flex: none; width: 44px; height: 44px; font-size: 18px; border-radius: 8px; }
+.cctv-screen { position: relative; aspect-ratio: 16 / 10; background: #000; }
+.cctv-screen video { display: block; width: 100%; height: 100%; }
+.cctv-screen p { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; font-size: 15px; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 13px; }
 .legend span { display: flex; align-items: center; gap: 5px; }
 
@@ -182,7 +191,9 @@ footer {
   .summary p, .summary button { padding: 6px 8px; text-align: left; }
   .summary p span { display: none; }
   .map-only { position: absolute; top: 52px; right: 0; padding: 10px 12px; font-size: 13px; }
-  .map-only.zone-toggle { top: 112px; right: 14px; }
+  .map-toggles, .map-toggles.is-beside { top: 112px; right: 14px; flex-direction: column; align-items: stretch; }
+  .map-toggles .map-only { position: static; }
+  .cctv-window { top: 64px; transform: translateX(-50%); }
   .hint.zone-hint { left: 14px; bottom: calc(44% + 72px); font-size: 13px; }
   .app:not(:has(.panel)) .hint.zone-hint { bottom: 72px; }
   .open-info { top: auto; right: 14px; bottom: 56px; }

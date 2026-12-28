@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
 import { GRADES, INCIDENT_COLORS, TRAFFIC, getGrade } from '../lib/air.js'
-import CctvPlayer from './CctvPlayer.jsx'
 import Source from './Source.jsx'
 
 const TABS = [
@@ -93,16 +92,27 @@ function Incidents({ live, selectedId, onSelect }) {
 function Cctv({ cctv, selectedId, onSelect }) {
   return (
     <>
-      {cctv.isOsm && <p className="note">위치는 OpenStreetMap에 등록된 실제 CCTV입니다. 도로 영상은 ITS 인증키를 넣으면 볼 수 있습니다.</p>}
+      <p className="note">
+        {cctv.isOsm
+          ? '위치는 OpenStreetMap에 등록된 실제 CCTV입니다. 도로 영상은 ITS 인증키를 넣으면 볼 수 있습니다.'
+          : '누르면 화면 가운데에 실시간 영상이 열립니다. 고속도로와 국도의 CCTV입니다.'}
+      </p>
       <ul>
         {cctv.items.map((item) => (
-          <Row key={item.id} selected={item.id === selectedId} color="#c5d3da" title={item.name} value={item.district} onClick={() => onSelect('cctv', item.id)}>
-            {item.url ? <CctvPlayer url={item.url} name={item.name} /> : <p className="note">이 CCTV는 위치만 있고 영상은 없습니다.</p>}
-          </Row>
+          <Row key={item.id} selected={item.id === selectedId} color="#c5d3da" title={item.name} value={item.district} onClick={() => onSelect('cctv', item.id)} />
         ))}
       </ul>
     </>
   )
+}
+
+// CCTV 목록은 하루 동안 저장해 두고 쓰므로 받은 날짜까지 보여준다.
+function CctvSource({ list, loading }) {
+  if (loading) return <span className="source">불러오는 중</span>
+  if (list?.source === 'error') return <span className="source is-error">불러오지 못함</span>
+  if (list?.source !== 'live') return <span className="source">위치만 표시</span>
+  const time = new Date(list.updatedAt).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+  return <span className="source is-live">목록 · {time} 받음</span>
 }
 
 function Legend({ items }) {
@@ -118,7 +128,7 @@ function Legend({ items }) {
   )
 }
 
-export default function Panel({ live, cctv, tab, onTab, selectedId, onSelect, layers, onLayer, buildings, onFold, sunMode, onSunMode }) {
+export default function Panel({ live, cctv, tab, onTab, selectedId, onSelect, layers, onLayer, onCctv, buildings, onFold, sunMode, onSunMode }) {
   const now = live[tab]
   const props = { live: now, selectedId, onSelect }
   // CCTV는 API가 없어도 파일에 저장된 위치를 보여준다.
@@ -135,9 +145,9 @@ export default function Panel({ live, cctv, tab, onTab, selectedId, onSelect, la
         <button type="button" className="fold" onClick={onFold}>접기</button>
       </div>
       <div className="panel-head">
-        {tab === 'cctv' && cctv.isOsm && now?.source === 'sample' ? <span className="source">위치만 표시</span> : <Source live={now} />}
+        {tab === 'cctv' ? <CctvSource list={now} loading={cctv.loading} /> : <Source live={now} />}
         <label>
-          <input type="checkbox" checked={layers[tab]} onChange={() => onLayer(tab)} />
+          <input type="checkbox" checked={layers[tab]} onChange={() => (tab === 'cctv' ? onCctv() : onLayer(tab))} />
           지도에 표시
         </label>
       </div>

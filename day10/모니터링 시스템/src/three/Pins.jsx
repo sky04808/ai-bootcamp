@@ -25,7 +25,11 @@ function getPin(text, color, selected) {
   context.fill()
   context.fillStyle = '#101a21'
   if (text === 'CCTV') {
-    // 카메라 모양
+    // 노란 테두리 안의 카메라 모양
+    context.beginPath()
+    context.roundRect(21, 19, 86, 48, 8)
+    context.fill()
+    context.fillStyle = '#ffffff'
     context.beginPath()
     context.roundRect(34, 27, 40, 32, 6)
     context.moveTo(78, 43)
@@ -54,6 +58,7 @@ export default function Pins({ pins, tab, selectedId, onSelect }) {
     // 지금 보는 종류의 핀은 크게, 나머지는 작게 보인다.
     const isActive = id.startsWith(`${tab}:`)
     let size = isActive ? 0.046 : 0.026
+    if (text === 'CCTV') size = 0.034 // 수가 많아 조금 작게
     if (isSelected || id === hovered) size = 0.058
     return (
       <sprite

@@ -4,6 +4,7 @@ import { Canvas } from '@react-three/fiber'
 import { GRADES, INCIDENT_COLORS, getGrade } from './lib/air.js'
 import { findDistrict, toGlobe, toKorea, toMap } from './lib/geo.js'
 import LANDMARKS from './lib/landmarks.js'
+import useCctv from './lib/useCctv.js'
 import useLive from './lib/useLive.js'
 import useMapData from './lib/useMapData.js'
 import { getCloseUp } from './lib/zones.js'
@@ -11,6 +12,7 @@ import CameraRig from './three/CameraRig.jsx'
 import City from './three/City.jsx'
 import Globe from './three/Globe.jsx'
 import LabelTracker from './three/LabelTracker.jsx'
+import CctvWindow from './ui/CctvWindow.jsx'
 import DistrictPanel from './ui/DistrictPanel.jsx'
 import Panel from './ui/Panel.jsx'
 import Source from './ui/Source.jsx'
@@ -35,6 +37,7 @@ const hasSpot = (item) => Number.isFinite(item.lon) && Number.isFinite(item.lat)
 export default function App() {
   const { data, failed } = useMapData()
   const live = useLive()
+  const { list: cctvList, loading: cctvLoading, load: loadCctv } = useCctv()
   const [view, setView] = useState('globe') // 가려는 곳
   const [trip, setTrip] = useState(0) // 위치 버튼을 누른 횟수
   const [scene, setScene] = useState('globe') // 지금 보이는 3D 화면
@@ -43,12 +46,13 @@ export default function App() {
   const [tab, setTab] = useState('air')
   const [selectedId, setSelectedId] = useState(null)
   const [focus, setFocus] = useState(null)
-  const [layers, setLayers] = useState({ air: true, traffic: true, incidents: true, cctv: true, buildings: true, shadows: window.innerWidth > 760, subway: true, landmarks: true })
+  const [layers, setLayers] = useState({ air: true, traffic: true, incidents: true, cctv: false, buildings: true, shadows: window.innerWidth > 760, subway: true, landmarks: true })
   const [infoOpen, setInfoOpen] = useState(true) // 정보 창을 펼쳤는지
   const [mapOnly, setMapOnly] = useState(false) // 지도만 보기
   const [sunMode, setSunMode] = useState('now') // 지도의 시간. 'now', 'day', 'night'
   const [zones, setZones] = useState(false) // 구 영역 보기
   const [district, setDistrict] = useState(null) // 정보 창을 연 구의 이름
+  const [videoId, setVideoId] = useState(null) // 영상 창을 연 CCTV
   const pickDistrict = useRef(null) // 지도에서 누른 곳의 구를 찾는 함수. Zones가 넣어 준다
   const [buildings, setBuildings] = useState('loading')
   const stage = useRef({ mix: 0, yaw: 0, pitch: 0 }) // 지구본(0) ↔ 한반도 모형(1), 모형을 돌린 각도
@@ -61,13 +65,14 @@ export default function App() {
 
   // ITS 인증키가 있으면 영상 주소가 있는 실시간 목록을, 없으면 파일에 저장된 위치를 쓴다.
   const cctv = useMemo(() => {
-    const isLive = live.cctv?.items?.length > 0
-    const items = (isLive ? live.cctv.items : (data.cctv?.items ?? [])).map((item) => {
+    const isLive = cctvList?.items?.length > 0
+    const items = (isLive ? cctvList.items : (data.cctv?.items ?? [])).map((item) => {
       const index = data.districts ? findDistrict(data.districts, item.lon, item.lat) : -1
       return { ...item, district: data.districts?.features[index]?.properties.name ?? '' }
     })
     return { items: items.filter((item) => item.district), isOsm: !isLive && data.cctv?.source === 'osm' }
-  }, [live.cctv, data.cctv, data.districts])
+  }, [cctvList, data.cctv, data.districts])
+  const video = cctv.items.find((item) => item.id === videoId)
 
   // 대기질 측정소에 어느 구·군인지 붙인다.
   const air = useMemo(() => {
@@ -89,7 +94,7 @@ export default function App() {
           })
         : []
     return [
-      ...make('cctv', cctv.items, () => ({ text: 'CCTV', color: '#c5d3da' })),
+      ...make('cctv', cctv.items, () => ({ text: 'CCTV', color: '#ffd23f' })),
       ...make('air', live.air?.stations, (s) => ({ text: String(s.pm25 ?? '-'), color: getGrade(s).color })),
       ...make('incidents', live.incidents?.items, (i) => ({ text: i.kind, color: INCIDENT_COLORS[i.kind] })),
     ]
@@ -136,7 +141,43 @@ export default function App() {
     setDistrict(name)
   }
 
+  // CCTV를 켜면 대구 전체가 보이게 물러나고, 끄면 보던 자리로 돌아간다.
+  const toggleCctv = () => {
+    const isOn = !layers.cctv
+    setLayers((old) => ({ ...old, cctv: isOn }))
+    setFocus({ pose: isOn ? 'wide' : 'back', save: isOn, seconds: 1.8 })
+    setSelectedId(null)
+    setVideoId(null)
+    setDistrict(null)
+    if (isOn) {
+      setMapOnly(false) // '지도만 보기'에서는 아이콘이 숨으므로 푼다
+      setTab('cctv')
+      loadCctv()
+    }
+  }
+  const closeVideo = useCallback(() => {
+    setVideoId(null)
+    setSelectedId(null)
+  }, [])
+  const refreshCctv = useCallback(() => loadCctv(true), [loadCctv])
+  // 구 정보 창을 닫으면 도시 전체로 돌아간다. CCTV가 켜져 있으면 대구 전체 화면으로 간다.
+  const leaveDistrict = () => {
+    if (!layers.cctv) go('daegu')
+    else if (district) {
+      setDistrict(null)
+      setFocus({ pose: 'wide', seconds: 1.8 })
+    }
+  }
+
   const select = (type, id) => {
+    if (type === 'cctv') {
+      // 지도는 그대로 두고 화면 가운데에 영상 창을 연다.
+      setTab('cctv')
+      setSelectedId(id)
+      setVideoId(id)
+      loadCctv()
+      return
+    }
     setTab(type)
     setDistrict(null)
     if (type === tab && id === selectedId) {
@@ -153,7 +194,7 @@ export default function App() {
       if (points.length) flyTo(points.reduce((a, b) => (distance(b) < distance(a) ? b : a)))
       return
     }
-    const items = { air: live.air?.stations, incidents: live.incidents?.items, cctv: cctv.items }[type]
+    const items = { air: live.air?.stations, incidents: live.incidents?.items }[type]
     const item = items?.find((one) => one.id === id)
     if (item && hasSpot(item)) flyTo([item.lon, item.lat])
   }
@@ -164,6 +205,8 @@ export default function App() {
     setSelectedId(null)
     setFocus(null)
     setDistrict(null)
+    setVideoId(null)
+    setLayers((old) => ({ ...old, cctv: false }))
     if (next !== 'daegu') setZones(false)
   }
   const enterKorea = () => go('korea')
@@ -198,8 +241,9 @@ export default function App() {
           selectedId={`${tab}:${selectedId}`}
           onSelect={(key) => {
             const cut = key.indexOf(':')
-            setInfoOpen(true) // 접어 둔 상태에서 핀을 누르면 내용을 보여준다
-            select(key.slice(0, cut), key.slice(cut + 1))
+            const type = key.slice(0, cut)
+            if (type !== 'cctv') setInfoOpen(true) // 접어 둔 상태에서 핀을 누르면 내용을 보여준다
+            select(type, key.slice(cut + 1))
           }}
           onBuildings={setBuildings}
           sunMode={sunMode}
@@ -296,29 +340,33 @@ export default function App() {
         />
       )}
       {view === 'daegu' && scene === 'city' && (
-        <button
-          type="button"
-          className={`map-only zone-toggle${showInfo || showDistrict ? ' is-beside' : ''}`}
-          aria-pressed={zones}
-          onClick={() => {
-            setZones(!zones)
-            if (zones) go('daegu') // 끄면 도시 전체 화면으로 돌아간다
-          }}
-        >
-          구 영역
-        </button>
+        <div className={`map-toggles${showInfo || showDistrict ? ' is-beside' : ''}`}>
+          <button
+            type="button"
+            className="map-only"
+            aria-pressed={zones}
+            onClick={() => {
+              setZones(!zones)
+              if (zones) leaveDistrict() // 끄면 도시 전체 화면으로 돌아간다
+            }}
+          >
+            구 영역
+          </button>
+          <button type="button" className="map-only" aria-pressed={layers.cctv} onClick={toggleCctv}>CCTV</button>
+        </div>
       )}
       {zones && !showDistrict && !isBare && view === 'daegu' && scene === 'city' && <p className="hint zone-hint">구를 누르면 다가가서 정보를 보여줍니다.</p>}
       {view === 'daegu' && scene === 'city' && showDistrict && (
-        <DistrictPanel name={district} weather={live.districts} air={air} population={data.population} onClose={() => go('daegu')} />
+        <DistrictPanel name={district} weather={live.districts} air={air} population={data.population} onClose={leaveDistrict} />
       )}
       {view === 'daegu' && scene === 'city' && showInfo && !showDistrict && (
         <Panel
           sunMode={sunMode}
           onSunMode={setSunMode}
           onFold={() => setInfoOpen(false)}
-          live={{ ...live, air }}
-          cctv={cctv}
+          live={{ ...live, air, cctv: cctvList }}
+          cctv={{ ...cctv, loading: cctvLoading }}
+          onCctv={toggleCctv}
           tab={tab}
           onTab={(next) => {
             setTab(next)
@@ -330,6 +378,9 @@ export default function App() {
           onLayer={(name) => setLayers((old) => ({ ...old, [name]: !old[name] }))}
           buildings={buildings}
         />
+      )}
+      {video && view === 'daegu' && scene === 'city' && !isBare && (
+        <CctvWindow key={video.id} item={video} loading={cctvLoading} message={cctvList?.message} onRefresh={refreshCctv} onClose={closeVideo} />
       )}
       {failed && <p className="error" role="alert">지도 파일을 불러오지 못했습니다. 새로고침해 주세요.</p>}
       <footer>

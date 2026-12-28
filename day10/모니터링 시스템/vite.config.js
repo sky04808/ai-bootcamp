@@ -7,8 +7,8 @@ const liveApi = (env) => ({
   name: 'live-api',
   configureServer(server) {
     server.middlewares.use('/api/live', async (request, response) => {
-      const type = new URL(request.url, 'http://localhost').searchParams.get('type')
-      const result = await getLive(type, env)
+      const params = new URL(request.url, 'http://localhost').searchParams
+      const result = await getLive(params.get('type'), env, params.has('fresh'))
       response.statusCode = result ? 200 : 404
       response.setHeader('Content-Type', 'application/json; charset=utf-8')
       response.end(JSON.stringify(result ?? { message: '없는 자료입니다.' }))

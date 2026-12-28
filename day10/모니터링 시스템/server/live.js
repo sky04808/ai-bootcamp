@@ -158,14 +158,18 @@ async function getTraffic({ DATA_GO_KR_KEY: key }) {
 // CCTV 영상 주소: 국가교통정보센터 (고속도로와 국도만 제공)
 export async function getCctv({ ITS_KEY: key }) {
   if (!key) return { source: 'sample', items: [] } // 위치는 public/data/daegu-cctv.json을 쓴다
-  const load = async (type) => {
+  // 한 달에 100번까지만 부를 수 있어서, 다른 API와 달리 실패해도 저절로 다시 부르지 않는다.
+  const call = async (type) => {
     const params = new URLSearchParams({ apiKey: key, type, cctvType: 4, ...DAEGU_BOX, getType: 'json' })
-    const { header, response } = await getJson(`https://openapi.its.go.kr:9443/cctvInfo?${params}`)
+    const { header, response } = await getJsonOnce(`https://openapi.its.go.kr:9443/cctvInfo?${params}`)
     if (!response) throw new Error(header?.resultMsg ?? 'CCTV 목록을 받지 못했습니다.')
-    const data = response.data ?? []
-    return Array.isArray(data) ? data : [data]
+    return [response.data ?? []].flat()
   }
-  const items = (await Promise.all([load('ex'), load('its')])).flat()
+  // type=all은 이름과 달리 국도를 빼고 준다. 그래서 고속도로(ex)와 국도(its)를 한 번씩 부른다.
+  const results = await Promise.allSettled([call('ex'), call('its')])
+  const fault = results.find((result) => result.status === 'rejected')?.reason
+  const items = results.flatMap((result) => result.value ?? [])
+  if (!items.length && fault) throw fault
   return {
     source: 'live',
     items: items.map((item) => ({
@@ -175,6 +179,7 @@ export async function getCctv({ ITS_KEY: key }) {
       lat: Number(item.coordy),
       url: item.cctvurl, // 시간이 지나면 만료되는 주소라서 파일에 저장하지 않는다
     })),
+    ...(fault && { message: '고속도로와 국도 가운데 한쪽 목록을 받지 못했습니다.' }),
   }
 }
 
@@ -252,19 +257,43 @@ const LOADERS = {
   air: [getAir, 10 * MINUTE],
   incidents: [getIncidents, 2 * MINUTE],
   traffic: [getTraffic, 2 * MINUTE],
-  cctv: [getCctv, 5 * MINUTE],
+  cctv: [getCctv, 24 * 60 * MINUTE],
   weather: [getWeather, 10 * MINUTE],
   districts: [getDistrictWeather, 10 * MINUTE],
 }
 const cache = new Map()
 
-export async function getLive(type, env) {
+// CCTV는 한 달 호출 한도가 작아, 실패했거나 새 주소를 달라고 해도 한 시간에 한 번까지만 부른다. 실패한 뒤에는 10분을 쉰다.
+const CCTV_GAP = 60 * MINUTE
+const CCTV_REST = 10 * MINUTE
+let cctvCall = { until: 0, result: null } // until: 이 시각까지는 다시 부르지 않는다
+
+// fresh: 저장해 둔 CCTV 목록 대신 새 목록을 받을지
+export async function getLive(type, env, fresh = false) {
+  if (type !== 'cctv') return load(type, env)
+  const old = cache.get('cctv')
+  if (old && !fresh && Date.now() - old.updatedAt < LOADERS.cctv[1]) return old
+  if (Date.now() > cctvCall.until) {
+    cache.delete('cctv')
+    // 여러 명이 동시에 눌러도 한 번만 부르도록 진행 중인 요청을 함께 기다린다.
+    const call = { until: Date.now() + CCTV_GAP }
+    call.result = load('cctv', env).then((result) => {
+      if (result.source !== 'error') return result
+      call.until = Date.now() + CCTV_REST
+      return old ?? result
+    })
+    cctvCall = call
+  }
+  return cctvCall.result
+}
+
+async function load(type, env) {
   if (!Object.hasOwn(LOADERS, type)) return null
-  const [load, life] = LOADERS[type]
+  const [read, life] = LOADERS[type]
   const old = cache.get(type)
   if (old && Date.now() - old.updatedAt < life) return old
   try {
-    const result = { ...(await load(env)), updatedAt: Date.now() }
+    const result = { ...(await read(env)), updatedAt: Date.now() }
     if (!result.message) cache.set(type, result) // 덜 받은 결과는 기억하지 않고 다음에 다시 받는다
     return result
   } catch (error) {
