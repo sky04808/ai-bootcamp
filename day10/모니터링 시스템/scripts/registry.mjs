@@ -44,7 +44,20 @@ export function isInside([x, y], ring) {
   return inside
 }
 
-const getCell = (lon, lat) => `${Math.floor(lon / CELL)},${Math.floor(lat / CELL)}`
+export const getCell = (lon, lat) => `${Math.floor(lon / CELL)},${Math.floor(lat / CELL)}`
+
+// 도형이 걸쳐 있는 모든 칸에 item을 넣는다.
+export function addToCells(cells, ring, item) {
+  const lons = ring.map((p) => p[0])
+  const lats = ring.map((p) => p[1])
+  for (let x = Math.floor(Math.min(...lons) / CELL); x <= Math.floor(Math.max(...lons) / CELL); x += 1) {
+    for (let y = Math.floor(Math.min(...lats) / CELL); y <= Math.floor(Math.max(...lats) / CELL); y += 1) {
+      const key = `${x},${y}`
+      if (!cells.has(key)) cells.set(key, [])
+      cells.get(key).push(item)
+    }
+  }
+}
 
 // 건물마다 { ring, floors, height, use }를 읽어 칸별로 묶는다. 파일이 없으면 null
 export async function loadRegistry() {
@@ -84,15 +97,7 @@ export async function loadRegistry() {
     const ring = Array.from({ length: end }, (_, i) => toLonLat(shapes.readDoubleLE(points + i * 16), shapes.readDoubleLE(points + i * 16 + 8)))
     const item = { ring, floors: Number(read(row, 'A26')) || 0, height: Number(read(row, 'A16')) || 0, use: read(row, 'A9') }
     all.push(item)
-    const lons = ring.map((p) => p[0])
-    const lats = ring.map((p) => p[1])
-    for (let x = Math.floor(Math.min(...lons) / CELL); x <= Math.floor(Math.max(...lons) / CELL); x += 1) {
-      for (let y = Math.floor(Math.min(...lats) / CELL); y <= Math.floor(Math.max(...lats) / CELL); y += 1) {
-        const key = `${x},${y}`
-        if (!cells.has(key)) cells.set(key, [])
-        cells.get(key).push(item)
-      }
-    }
+    addToCells(cells, ring, item)
   }
   return { cells, all }
 }

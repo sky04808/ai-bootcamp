@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { BufferAttribute, BufferGeometry, MathUtils } from 'three'
+import { useEffect, useMemo, useState } from 'react'
+import { BufferAttribute, BufferGeometry, MathUtils, MeshLambertMaterial, Sphere, Vector3 } from 'three'
 import { useFrame } from '@react-three/fiber'
 import { getGlow } from '../lib/zones.js'
 
@@ -59,18 +59,62 @@ function addFacade(shader, night) {
     )
 }
 
-// 대구의 건물. 구별로 나뉘어 있어 구 영역을 켜면 구마다 밝기가 따로 바뀐다.
+// 휴대폰은 메모리가 적어 빈 동네를 채우는 건물 17만여 개를 넣지 않는다.
+const WITH_MORE = Math.min(window.screen.width, window.screen.height) > 700
+
+// 점은 모두 함께 쓰고, 그리는 범위만 묶음마다 다르다.
+function makeParts({ position, normal, color, wall, index, ranges, isMore }) {
+  const attributes = {
+    position: new BufferAttribute(position, 3),
+    normal: new BufferAttribute(normal, 3, true),
+    color: new BufferAttribute(color, 3, true),
+    wall: new BufferAttribute(wall, 3),
+  }
+  const order = new BufferAttribute(index, 1)
+  return ranges.map(({ district, start, count, ends, center, radius }) => {
+    const geometry = new BufferGeometry()
+    for (const [name, attribute] of Object.entries(attributes)) geometry.setAttribute(name, attribute)
+    geometry.setIndex(order).setDrawRange(start, count)
+    geometry.boundingSphere = new Sphere(new Vector3(...center), radius)
+    return { geometry, district, start, ends, isMore }
+  })
+}
+
+// 멀리 있는 묶음은 작은 건물부터 빼고 그린다. 큰 건물은 늘 남는다. 멀리서는 점 하나보다 작아 거의 티가 나지 않는다.
+const FULL = 6 // 이 거리(km)까지는 모두 그린다
+const SHADOW = 3 // 이 거리(km)까지만 채운 집의 그림자를 만든다
+function thinOut(parts, camera) {
+  for (const part of parts) {
+    const { center, radius } = part.geometry.boundingSphere
+    const distance = Math.max(0.1, camera.position.distanceTo(center) - radius)
+    // 가까운 묶음부터, 땅보다 먼저 그린다. 뒤에 가려지는 곳은 색을 계산하지 않아도 되어 빨라진다.
+    if (part.mesh) part.mesh.renderOrder = distance - 1000
+    const share = MathUtils.clamp((FULL / distance) ** 1.5, part.isMore ? 0.15 : 0.4, 1)
+    part.geometry.setDrawRange(part.start, part.ends[Math.ceil(part.ends.length * share) - 1])
+    if (part.mesh) part.mesh.castShadow = !part.isMore || distance < SHADOW
+  }
+}
+
+// 대구의 건물. 구별로 재질이 달라 구 영역을 켜면 구마다 밝기가 따로 바뀐다.
 //   zones: 구 영역을 켰는지,  selected: 고른 구의 순서 (없으면 -1)
 export default function Buildings({ night, onState, zones, selected }) {
   const [parts, setParts] = useState([])
-  const materials = useRef([])
+  const [none, setNone] = useState(0) // 어느 구에도 들지 않는 건물의 번호. 구 번호는 0부터 none - 1까지
   const calm = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
+  const materials = useMemo(
+    () => Array.from({ length: none + 1 }, () => {
+      const material = new MeshLambertMaterial({ vertexColors: true })
+      material.onBeforeCompile = (shader) => addFacade(shader, night)
+      return material
+    }),
+    [none, night],
+  )
+  useEffect(() => () => materials.forEach((material) => material.dispose()), [materials])
 
-  useFrame(({ clock }, delta) => {
-    materials.current.forEach((material, i) => {
-      if (!material) return
-      const isZone = zones && i < parts.length - 1 // 마지막은 어느 구에도 들지 않는 건물
-      const light = isZone ? 0.3 + 0.85 * getGlow(i, clock.elapsedTime, selected, calm) : 1
+  useFrame(({ clock, camera }, delta) => {
+    thinOut(parts, camera)
+    materials.forEach((material, i) => {
+      const light = zones && i < none ? 0.3 + 0.85 * getGlow(i, clock.elapsedTime, selected, calm) : 1
       material.color.setScalar(MathUtils.damp(material.color.r, light, 8, Math.min(delta, 0.05)))
     })
   })
@@ -78,44 +122,38 @@ export default function Buildings({ night, onState, zones, selected }) {
   useEffect(() => {
     const worker = new Worker(new URL('./buildings.worker.js', import.meta.url), { type: 'module' })
     let made = []
+    // 원래 지도의 건물이 먼저 오고, 빈 동네를 채우는 건물이 뒤이어 온다.
     worker.onmessage = ({ data }) => {
-      worker.terminate()
-      if (data.failed) {
-        onState('failed')
+      if (data.done || data.failed) {
+        worker.terminate()
+        if (!made.length) onState('failed')
         return
       }
-      // 점은 모두 함께 쓰고, 그리는 범위만 구별로 다르다.
-      const position = new BufferAttribute(data.position, 3)
-      const normal = new BufferAttribute(data.normal, 3, true)
-      const color = new BufferAttribute(data.color, 3, true)
-      const wall = new BufferAttribute(data.wall, 3)
-      const index = new BufferAttribute(data.index, 1)
-      made = data.ranges.map(({ start, count }) => {
-        const geometry = new BufferGeometry()
-        geometry.setAttribute('position', position).setAttribute('normal', normal).setAttribute('color', color).setAttribute('wall', wall)
-        geometry.setIndex(index).setDrawRange(start, count)
-        return geometry
-      })
+      made = [...made, ...makeParts(data)]
+      setNone(data.none)
       setParts(made)
       onState('ready')
     }
-    worker.onerror = () => onState('failed')
+    worker.onerror = () => made.length || onState('failed')
+    worker.postMessage({ withMore: WITH_MORE })
     return () => {
       worker.terminate()
-      made.forEach((geometry) => geometry.dispose())
+      made.forEach(({ geometry }) => geometry.dispose())
     }
   }, [onState])
 
-  return parts.map((geometry, i) => (
+  return parts.map((part) => (
     // 건물은 누를 일이 없으므로 마우스 검사에서 뺀다. (수가 많아 느려진다)
-    <mesh key={geometry.uuid} geometry={geometry} raycast={() => null} frustumCulled={false} castShadow receiveShadow>
-      <meshLambertMaterial
-        ref={(material) => {
-          materials.current[i] = material
-        }}
-        vertexColors
-        onBeforeCompile={(shader) => addFacade(shader, night)}
-      />
-    </mesh>
+    <mesh
+      key={part.geometry.uuid}
+      ref={(mesh) => {
+        if (mesh) part.mesh = mesh
+      }}
+      geometry={part.geometry}
+      material={materials[part.district]}
+      raycast={() => null}
+      castShadow
+      receiveShadow
+    />
   ))
 }

@@ -2,8 +2,9 @@
 // 받은 원본은 .cache에 남겨서 다시 실행할 때는 변환만 한다. 새로 받으려면 .cache를 지운다.
 import fs from 'node:fs/promises'
 import { PNG } from 'pngjs'
-import { findRecord, loadRegistry } from './registry.mjs'
-import { TERRAIN_BOUNDS as BOUNDS, TERRAIN_SIZE, blur } from '../src/lib/geo.js'
+import { addToCells, findRecord, getCell, isInside, loadRegistry } from './registry.mjs'
+import { TERRAIN_BOUNDS as BOUNDS, TERRAIN_SIZE, blur, findDistrict } from '../src/lib/geo.js'
+import { KIND_NAMES } from '../src/lib/kinds.js'
 
 const OUT = 'public/data'
 const CACHE = '.cache'
@@ -258,6 +259,44 @@ async function buildBuildings() {
   }
   await save('daegu-buildings.geojson', collection(features))
   console.log(`  건물 ${features.length}개, 층수의 출처`, count)
+  await buildMoreBuildings(registry, features)
+}
+
+// OSM에 건물이 덜 그려진 동네를 건축물대장의 건물로 채운다. 층수를 아는 60㎡ 이상 건물만 넣는다.
+// 수가 많아 숫자만 이어 붙인 파일로 저장한다. (읽는 곳: src/three/buildings.worker.js)
+//   건물마다 [모서리 수, 층수, 종류 번호, 구 번호] 1바이트씩, 첫 모서리 위치 4바이트씩, 다음 모서리까지의 차이 2바이트씩
+async function buildMoreBuildings(registry, features) {
+  const districts = JSON.parse(await fs.readFile(`${OUT}/daegu-districts.geojson`))
+  const cells = new Map()
+  for (const { geometry } of features) addToCells(cells, geometry.coordinates[0], geometry.coordinates[0])
+  const isTaken = (point) => (cells.get(getCell(...point)) ?? []).some((ring) => isInside(point, ring))
+
+  const items = registry.all
+    .filter((item) => item.floors > 0)
+    .map((item) => ({ ...item, ring: simplify(item.ring, 0.000012), size: area(item.ring) }))
+    .filter((item) => item.size >= 60 && item.ring.length > 3 && item.ring.length < 256)
+    .sort((a, b) => b.size - a.size)
+  const chunks = []
+  for (const { ring, floors, use } of items) {
+    const corners = ring.slice(0, -1)
+    const center = [0, 1].map((k) => corners.reduce((sum, p) => sum + p[k], 0) / corners.length)
+    if (isTaken(center) || corners.some(isTaken)) continue
+    addToCells(cells, ring, ring)
+    const points = corners.map((p) => p.map((v) => Math.round(v * 1e6)))
+    const chunk = Buffer.alloc(12 + (points.length - 1) * 4)
+    const district = findDistrict(districts, ...center)
+    chunk.set([points.length, Math.min(255, floors), KIND_NAMES.indexOf(getKind('', use, floors)), district < 0 ? 255 : district])
+    chunk.writeInt32LE(points[0][0], 4)
+    chunk.writeInt32LE(points[0][1], 8)
+    for (let i = 1; i < points.length; i += 1) {
+      chunk.writeInt16LE(points[i][0] - points[i - 1][0], 8 + i * 4)
+      chunk.writeInt16LE(points[i][1] - points[i - 1][1], 10 + i * 4)
+    }
+    chunks.push(chunk)
+  }
+  const data = Buffer.concat(chunks)
+  await fs.writeFile(`${OUT}/daegu-more-buildings.bin`, data)
+  console.log(`daegu-more-buildings.bin  ${(data.length / 1e6).toFixed(2)}MB\n  채운 건물 ${chunks.length}개`)
 }
 
 // ---- 4. 대구 도로, 숲, 하천 ----
