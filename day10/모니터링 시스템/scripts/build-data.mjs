@@ -205,6 +205,18 @@ async function buildDistricts() {
 // 층수를 모르는 건물에 쓰는 어림값
 const GUESS = { apartments: 12, commercial: 4, industrial: 2, retail: 2, school: 4, university: 5, hospital: 6, office: 6, house: 2, roof: 1, garage: 1, shed: 1 }
 
+// 외벽의 모양과 색을 고를 때 쓰는 건물 종류
+const KINDS = {
+  apartment: ['apartments', 'dormitory'],
+  office: ['commercial', 'retail', 'office', 'hotel', 'hospital', 'train_station'],
+  public: ['school', 'university', 'college', 'public', 'civic', 'government', 'church'],
+  industrial: ['industrial', 'hangar', 'warehouse', 'roof', 'garage', 'garages', 'shed'],
+}
+function getKind(type, levels) {
+  const found = Object.keys(KINDS).find((kind) => KINDS[kind].includes(type))
+  return found ?? (levels >= 10 ? 'apartment' : 'house') // 종류를 모르면 높은 건물은 아파트, 낮은 건물은 주택으로 본다
+}
+
 async function buildBuildings() {
   const ways = await getBuildings()
   const features = []
@@ -214,6 +226,7 @@ async function buildBuildings() {
     const height = Number.parseFloat(tags.height)
     const known = Number(tags['building:levels']) || (height ? Math.round(height / 3.2) : 0)
     const properties = { levels: known || GUESS[tags.building] || 3 }
+    properties.kind = getKind(tags.building, properties.levels)
     if (!known) properties.guess = 1
     if (tags.name) properties.name = tags.name
     features.push(feature(properties, { type: 'Polygon', coordinates: [ring] }))
