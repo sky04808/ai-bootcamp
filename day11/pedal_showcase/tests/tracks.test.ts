@@ -117,6 +117,24 @@ test('재생은 기록의 끝과 가장 가까웠던 순간을 모두 담는다'
   })
 })
 
+test('충돌해서 멈춘 화면은 직전의 브레이크등을 그대로 둔다', () => {
+  for (const scenario of scenarios) {
+    const tracks = buildTracks(scenario, simulate(scenario, { targetGap: 1.5, takeover: null, controller: basicAcc }))
+    const before = tracks.at(tracks.recordEnd - 0.1).real
+    const end = tracks.at(tracks.recordEnd).real
+    assert.equal(end.braking, before.braking, scenario.id)
+    assert.equal(end.leadBraking, before.leadBraking, scenario.id)
+  }
+})
+
+test('계속 브레이크만 밟는 식처럼 거리가 크게 벌어져도 값이 온전하다', () => {
+  const scenario = find('8475')
+  const result = simulate(scenario, { targetGap: 1.5, takeover: null, controller: () => -3.5 })
+  const tracks = buildTracks(scenario, result)
+  const end = tracks.at(tracks.duration).acc
+  assert.ok(end.gap > 78 && Number.isFinite(end.x) && end.x < end.leadX)
+})
+
 test('넘겨받는 순간의 브레이크등은 두 화면이 같다', () => {
   eachCase((_, tracks) => {
     const { real, acc } = tracks.at(tracks.takeoverTime)

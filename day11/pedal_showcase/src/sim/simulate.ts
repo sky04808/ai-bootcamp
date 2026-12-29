@@ -66,7 +66,9 @@ export function simulate(scenario: Scenario, settings: Settings): SimResult {
     // 앞차는 기록대로 움직이고, 기록이 끝나면 마지막 속도를 유지한다
     const leadSpeed = frames[Math.min(i, last)].lead
     const wanted = settings.controller({ gap, speed, leadSpeed, targetGap: settings.targetGap })
-    if (!Number.isFinite(wanted)) throw new Error('계산식의 결과가 숫자가 아닙니다')
+    if (typeof wanted !== 'number' || !Number.isFinite(wanted)) {
+      throw new Error(`계산식의 결과가 숫자가 아닙니다 (받은 값: ${String(wanted)}). return 뒤의 식을 확인하세요`)
+    }
 
     accel += ((clamp(wanted, MIN_ACCEL, MAX_ACCEL) - accel) * STEP) / LAG
     const nextSpeed = Math.max(0, speed + accel * STEP)

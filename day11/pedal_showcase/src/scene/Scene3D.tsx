@@ -6,6 +6,7 @@ import {
   Shape,
   Vector3,
   type Group,
+  type Fog,
   type InstancedMesh,
   type Mesh,
   type MeshBasicMaterial,
@@ -21,8 +22,9 @@ const ROAD_WIDTH = LANE * 3
 const SHOULDER = 1.6
 const EDGE = ROAD_WIDTH / 2 + SHOULDER // 가드레일이 서는 곳
 const PERIOD = 24 // 도로 무늬가 되풀이되는 길이. 도로는 이만큼씩 옮겨 다닌다
-const ROAD_LENGTH = 720
+const ROAD_LENGTH = 1440
 const WHEEL = 0.33
+const MAX_SPAN = 600 // 두 차가 이만큼(m) 떨어질 때까지는 한 화면에 담는다
 const FOG = '#2c3148' // index.css의 하늘 아래쪽 색과 같아야 한다
 
 const COLORS = { me: '#3b82f6', lead: '#d5dde3' }
@@ -235,7 +237,7 @@ function World({ tracks, side, view, getTime, paint }: Props & { paint: (overlay
   const rulerColor = useRef<MeshBasicMaterial>(null)
   const point = useMemo(() => new Vector3(), [])
 
-  useFrame(({ camera, gl, size }) => {
+  useFrame(({ camera, gl, scene, size }) => {
     const time = getTime()
     const now = tracks.at(time)
     const car = now[side]
@@ -245,12 +247,17 @@ function World({ tracks, side, view, getTime, paint }: Props & { paint: (overlay
     lead.current?.update(car.leadX + HALF, car.leadBraking)
 
     // 두 화면이 같은 자리를 같은 크기로 보도록, 더 먼 쪽의 거리에 맞춘다
-    const span = Math.min(70, Math.max(6, now.real.gap, now.acc.gap))
+    const span = Math.min(MAX_SPAN, Math.max(6, now.real.gap, now.acc.gap))
     const width = span + CAR_LENGTH * 2 + 6
     const center = car.leadX + CAR_LENGTH - (span + CAR_LENGTH * 2) / 2
     const lens = camera as PerspectiveCamera
     const halfWidth = Math.tan((lens.fov * Math.PI) / 360) * (size.width / size.height)
     const distance = width / (2 * halfWidth)
+
+    // 멀리서 볼 때는 안개도 뒤로 물려서 차가 묻히지 않게 한다
+    const fog = scene.fog as Fog
+    fog.near = view === 'behind' ? 45 : Math.max(45, distance * 1.2)
+    fog.far = fog.near + 275
 
     if (view === 'side') {
       camera.up.set(0, 1, 0)
@@ -339,7 +346,7 @@ export const Scene3D = memo(function Scene3D(props: Props) {
   return (
     <div className="stage" ref={stage}>
       {/* 하늘은 뒤의 배경색이 비쳐 보인다 */}
-      <Canvas camera={{ position: [0, 5, 20], fov: 40, near: 0.1, far: 900 }}>
+      <Canvas camera={{ position: [0, 5, 20], fov: 40, near: 0.1, far: 1500 }}>
         <World {...props} paint={paint} />
       </Canvas>
       <span className="gap-label" ref={label} aria-hidden="true" />

@@ -66,7 +66,8 @@ export function buildTracks(scenario: Scenario, result: SimResult): Tracks {
   const realAt = (i: number) => ({
     gap: frames[i].gap,
     speed: frames[i].ego,
-    braking: slowing((k) => frames[k].ego, i),
+    // 기록의 마지막 순간은 바로 앞의 상태를 그대로 둔다
+    braking: slowing((k) => frames[k].ego, Math.min(i, last - 1)),
   })
   const accAt = (i: number) => {
     // 넘겨받는 순간까지는 기록과 똑같다
@@ -91,7 +92,8 @@ export function buildTracks(scenario: Scenario, result: SimResult): Tracks {
       braking: a.braking,
       x: x - gap,
       leadX: x,
-      leadBraking: slowing(leadSpeed, index),
+      // 멈춘 화면은 멈추기 직전의 브레이크등을 그대로 둔다
+      leadBraking: slowing(leadSpeed, position >= limit ? Math.max(0, index - 1) : index),
     }
   }
 
