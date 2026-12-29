@@ -1,0 +1,18 @@
+# 원본 데이터와 실험 영상 (용량이 커서 로컬에만 보관)
+raw/
+experiment/
+*.hevc
+*.zip
+
+# npm 패키지와 빌드 결과물
+node_modules/
+dist/
+*.tsbuildinfo
+
+# 파이썬 캐시
+__pycache__/
+.pytest_cache/
+
+# Vercel 연결 정보와 비밀값
+.vercel/
+.env*
