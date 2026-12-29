@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Player } from './Player.tsx'
 import { SceneList } from './SceneList.tsx'
 import type { Scene, SceneIndex } from './types.ts'
@@ -12,6 +12,9 @@ async function getJson<T>(url: string): Promise<T> {
 }
 
 const readSceneId = () => new URLSearchParams(window.location.search).get('scene')
+
+// 휴대폰에서는 목록이 재생 화면 아래에 있다. index.css의 휴대폰 기준과 같은 값을 쓴다
+const STACKED = '(max-width: 860px)'
 
 function SceneLoader({ id }: { id: string }) {
   const [scene, setScene] = useState<Scene | null>(null)
@@ -37,6 +40,7 @@ function App() {
   const [failed, setFailed] = useState(false)
   const [sceneId, setSceneId] = useState<string | null>(null)
   const [badLink, setBadLink] = useState(false)
+  const mainRef = useRef<HTMLElement>(null)
 
   // 주소에 적힌 장면을 연다. 없는 장면이면 안내하고 첫 장면을 연다
   const openFromAddress = useCallback((scenes: SceneIndex['scenes']) => {
@@ -68,6 +72,11 @@ function App() {
 
   const select = (id: string) => {
     setBadLink(false)
+    if (window.matchMedia(STACKED).matches) {
+      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      // 안내 문구가 사라진 뒤의 위치로 가도록 화면을 다시 그린 다음에 움직인다
+      requestAnimationFrame(() => mainRef.current?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }))
+    }
     if (id === sceneId) return
     window.history.pushState(null, '', `?scene=${id}`)
     setSceneId(id)
@@ -95,7 +104,7 @@ function App() {
       {!failed && !index && <p className="message" role="status">장면 목록 불러오는 중</p>}
 
       {index && sceneId && (
-        <main>
+        <main ref={mainRef}>
           <SceneList scenes={index.scenes} selectedId={sceneId} onSelect={select} />
           <SceneLoader key={sceneId} id={sceneId} />
         </main>
