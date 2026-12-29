@@ -1,13 +1,15 @@
 :root {
   color-scheme: dark;
-  --bg: #0a1013;
-  --panel: #111a1f;
-  --line: #24323a;
+  --bg: #080c11;
+  --panel: #101820;
+  --line: #22303a;
+  --danger: #ff5d52;
   --text: #e4edf0;
   --muted: #93a5ae;
   --accent: #2dd4bf;
   --me: #3b82f6;
-  --lead: #ef4444;
+  --lead: #d5dde3;
+  --other: #8b98a5;
 }
 
 * {
@@ -39,15 +41,30 @@ a {
 button {
   padding: 6px 12px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--panel);
   color: var(--text);
   font: inherit;
   cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+
+button:hover:not(:disabled) {
+  border-color: #3b4f5c;
+  background: #16212a;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 button[aria-pressed='true'] {
   border-color: var(--accent);
+  background: #10292b;
   color: var(--accent);
 }
 
@@ -62,6 +79,11 @@ button[aria-pressed='true'] {
 .top h1 {
   color: var(--accent);
   font-size: 22px;
+  letter-spacing: -0.02em;
+}
+
+.top p {
+  color: var(--muted);
 }
 
 main,
@@ -75,28 +97,81 @@ footer {
   font-size: 13px;
 }
 
+button:disabled {
+  color: var(--muted);
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+input[type='range'] {
+  accent-color: var(--accent);
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.tabs button {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+}
+
+.tabs button[aria-current='true'] {
+  border-color: var(--accent);
+  background: #12292b;
+}
+
+.kind {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.kind.crash,
+.crash {
+  color: var(--danger);
+}
+
 .player {
   display: grid;
-  gap: 12px;
+  gap: 10px;
+}
+
+.head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
 }
 
 .views,
-.controls {
+.controls,
+.group {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.controls input {
-  flex: 1;
-  accent-color: var(--accent);
+.group {
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.clock {
+.controls > input {
+  flex: 1;
+  min-width: 0;
+}
+
+.clock,
+.numbers {
   font-variant-numeric: tabular-nums;
 }
 
-.screens {
+.screens,
+.panels {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
@@ -108,30 +183,340 @@ footer {
   min-width: 0;
 }
 
+.screen-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .screen h3 {
-  font-size: 14px;
+  font-size: 15px;
 }
 
-.canvas {
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
+.screen h3 small {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* 이 화면의 결과 */
+.verdict {
+  padding: 2px 12px;
   border: 1px solid var(--line);
-  border-radius: 4px;
-}
-
-.numbers {
-  font-variant-numeric: tabular-nums;
-}
-
-.numbers strong {
-  font-size: 18px;
-}
-
-.crash {
-  color: #ff7b72;
+  border-radius: 999px;
+  background: var(--panel);
   font-weight: 700;
 }
 
-.muted {
+.verdict.on {
+  border-color: var(--accent);
+  background: #10292b;
+}
+
+.verdict.crash {
+  border-color: var(--danger);
+  background: #2e1414;
+}
+
+/* 하늘: 아래쪽 색은 Scene3D.tsx의 안개 색과 같아야 한다 */
+.canvas {
+  position: relative;
+  aspect-ratio: 2.3 / 1;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: linear-gradient(#05080f 0%, #151c33 14%, #2c3148 24%, #2c3148 100%);
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+}
+
+.stage::after {
+  position: absolute;
+  inset: 0;
+  border: 2px solid transparent;
+  border-radius: 7px;
+  content: '';
+  pointer-events: none;
+  transition: border-color 0.2s;
+}
+
+.stage[data-crashed='true']::after {
+  border-color: var(--danger);
+}
+
+.flash {
+  position: absolute;
+  inset: 0;
+  background: var(--danger);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gap-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: rgb(5 8 15 / 75%);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* 화면 위에 띄우는 계기판 */
+.canvas .numbers {
+  position: absolute;
+  z-index: 1;
+  bottom: 8px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: rgb(5 8 15 / 72%);
   color: var(--muted);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.dial span {
+  margin-right: 6px;
+}
+
+.dial em {
+  margin-left: 4px;
+  font-style: normal;
+}
+
+.chip {
+  padding: 1px 8px;
+  border: 1px solid currentcolor;
+  border-radius: 999px;
+}
+
+.canvas-message {
+  display: grid;
+  place-content: center;
+  height: 100%;
+  color: var(--muted);
+}
+
+.numbers strong {
+  display: inline-block;
+  min-width: 1.6em;
+  margin-right: 2px;
+  color: var(--text);
+  font-size: 22px;
+  line-height: 1.2;
+  text-align: right;
+}
+
+.crash {
+  font-weight: 700;
+}
+
+.on {
+  color: var(--accent);
+}
+
+.muted,
+.hint {
+  color: var(--muted);
+}
+
+.hint {
+  font-size: 13px;
+}
+
+/* 거리 그래프 */
+.graph {
+  display: grid;
+  gap: 4px;
+}
+
+.legend {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.key {
+  display: inline-block;
+  width: 18px;
+  height: 3px;
+  margin: 0 4px 3px 10px;
+  vertical-align: middle;
+}
+
+.key.real {
+  background: var(--other);
+}
+
+.key.acc {
+  background: var(--me);
+}
+
+.key.danger {
+  height: 8px;
+  background: rgb(255 93 82 / 30%);
+}
+
+.danger {
+  fill: rgb(255 93 82 / 12%);
+}
+
+.area {
+  fill: rgb(59 130 246 / 14%);
+}
+
+.plot {
+  position: relative;
+  height: 96px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  cursor: pointer;
+}
+
+.plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.grid {
+  stroke: var(--line);
+  vector-effect: non-scaling-stroke;
+}
+
+.line {
+  fill: none;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.line.real {
+  stroke: var(--other);
+}
+
+.line.acc {
+  stroke: var(--me);
+}
+
+.axis {
+  position: absolute;
+  left: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.axis.top {
+  top: 2px;
+}
+
+.axis.middle {
+  top: calc(50% - 8px);
+}
+
+.axis.bottom {
+  bottom: 2px;
+}
+
+.mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed var(--muted);
+  pointer-events: none;
+}
+
+.mark em {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.mark.takeover {
+  border-color: var(--accent);
+}
+
+.mark.takeover em {
+  top: 16px;
+  color: var(--accent);
+}
+
+.mark.now {
+  border-left: 2px solid var(--text);
+}
+
+/* 설정과 결과 */
+.panel {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.setting > span {
+  flex: none;
+  width: 96px;
+}
+
+.setting input {
+  flex: 1;
+  max-width: 280px;
+}
+
+.result {
+  display: flex;
+  gap: 32px;
+  margin: 0;
+}
+
+.result dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.result dd {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 860px) {
+  .screens,
+  .panels {
+    grid-template-columns: 1fr;
+  }
+
+  .head {
+    display: grid;
+  }
 }

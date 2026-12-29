@@ -17,7 +17,7 @@ export function useClock(duration: number) {
     let before = performance.now()
     const tick = (now: number) => {
       // 다른 탭에 있다가 돌아와도 한 번에 멀리 건너뛰지 않게 한다
-      const passed = Math.min(0.1, (now - before) / 1000)
+      const passed = Math.min(0.1, Math.max(0, (now - before) / 1000))
       before = now
       if (state.current.playing) {
         time.current = Math.min(duration, time.current + passed * state.current.rate)
@@ -29,13 +29,15 @@ export function useClock(duration: number) {
     return () => cancelAnimationFrame(request)
   }, [duration, setPlaying])
 
-  const getTime = useCallback(() => time.current, [])
+  // 설정을 바꿔 재생 길이가 짧아져도 끝을 넘지 않는다
+  const getTime = useCallback(() => Math.min(time.current, duration), [duration])
   const seek = useCallback(
     (next: number) => {
       time.current = Math.min(duration, Math.max(0, next))
     },
     [duration],
   )
+  const play = useCallback(() => setPlaying(true), [setPlaying])
   const toggle = useCallback(() => {
     if (!state.current.playing && time.current >= duration) time.current = 0
     setPlaying(!state.current.playing)
@@ -45,5 +47,5 @@ export function useClock(duration: number) {
     setRateState(next)
   }, [])
 
-  return { getTime, seek, toggle, setRate, playing, rate }
+  return { getTime, seek, play, toggle, setRate, playing, rate }
 }

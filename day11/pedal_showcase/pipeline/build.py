@@ -56,6 +56,7 @@ SCENARIOS = [
         "id": "8452", "kind": "near", "file": "nearcrash.txt", "target": 207, "sync": (21440, 21601),
         "title": "고속도로에서 앞차가 급하게 멈춤",
         "story": "고속도로에서 앞차가 예상보다 빠르게 속도를 줄여 잠시 멈췄습니다. 운전자는 브레이크를 세게 밟아 피했습니다.",
+        "note": "5초 전에는 운전자가 이미 약하게 브레이크를 밟고 있었습니다. 그때 넘겨받은 결과에는 운전자가 줄여 둔 속도가 들어 있습니다.",
     },
 ]
 
@@ -166,6 +167,7 @@ def build(item):
         "kind": item["kind"],
         "title": item["title"],
         "story": item["story"],
+        "note": item.get("note"),  # 이 상황에서만 알려야 할 점
         "speedEstimated": not has_speed,
         "refTime": round(ref * STEP, 1),
         "latestTakeover": latest,

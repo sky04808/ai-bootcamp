@@ -74,6 +74,15 @@ test('가속도는 한계를 넘지 못한다', () => {
   assert.equal(go.collided, true)
 })
 
+test('기록이 끝난 뒤 8초까지 계산한다', () => {
+  for (const scenario of scenarios) {
+    const result = simulate(scenario, { targetGap: 2.5, takeover: null, controller: basicAcc })
+    assert.equal(result.collided, false)
+    assert.equal(result.steps.length - 1, scenario.frames.length - 1 + 80)
+    assert.equal(result.steps.at(-1)!.t, Math.round((scenario.frames.at(-1)!.t + 8) * 10) / 10)
+  }
+})
+
 test('충돌하면 그 자리에서 계산을 멈춘다', () => {
   const result = simulate(find('8676'), { targetGap: 1.5, takeover: 0.5, controller: basicAcc })
   assert.equal(result.steps.at(-1)!.gap, 0)
