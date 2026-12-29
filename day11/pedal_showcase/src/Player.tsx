@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { CopyLink } from './CopyLink.tsx'
+import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { eventText, show, sourceText } from './format.ts'
 import { createTimeline } from './timeline.ts'
 import type { Scene } from './types.ts'
@@ -68,7 +69,7 @@ export function Player({ scene }: { scene: Scene }) {
           {failed ? (
             <div className="screen-message" role="status">
               <p>영상을 불러오지 못했습니다.</p>
-              <p>3D와 숫자는 그대로 재생됩니다.</p>
+              <p>나머지는 그대로 재생됩니다.</p>
             </div>
           ) : (
             <video {...videoProps} src={`${base}/video.mp4`} autoPlay muted playsInline preload="auto" />
@@ -79,9 +80,18 @@ export function Player({ scene }: { scene: Scene }) {
           <span className="screen-name">블랙박스</span>
         </div>
         <div className="screen">
-          <Suspense fallback={<div className="loading" role="status">3D 불러오는 중</div>}>
-            <Scene3D timeline={timeline} focusId={scene.focusId} getTime={getTime} />
-          </Suspense>
+          <ErrorBoundary
+            fallback={
+              <div className="screen-message" role="status">
+                <p>3D를 표시하지 못했습니다.</p>
+                <p>나머지는 그대로 재생됩니다. 새로고침하면 다시 시도합니다.</p>
+              </div>
+            }
+          >
+            <Suspense fallback={<div className="loading" role="status">3D 불러오는 중</div>}>
+              <Scene3D timeline={timeline} focusId={scene.focusId} getTime={getTime} />
+            </Suspense>
+          </ErrorBoundary>
           <span className="screen-name">3D</span>
         </div>
       </div>

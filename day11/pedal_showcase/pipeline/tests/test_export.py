@@ -4,9 +4,13 @@ import json
 import subprocess
 from pathlib import Path
 
+import numpy as np
 import pytest
 
+import export
 from clip import find_ffmpeg
+from detect import detect
+from test_detect import N, make, side_move
 
 OUT = Path(__file__).resolve().parents[2] / "public/scenes"
 INDEX = OUT / "index.json"
@@ -15,6 +19,23 @@ IDS = [s["id"] for s in json.loads(INDEX.read_text(encoding="utf-8"))["scenes"]]
 
 def read(scene_id):
     return json.loads((OUT / scene_id / "scene.json").read_text(encoding="utf-8"))
+
+
+def test_겹친_장면은_고른_종류의_순간이_8초다(monkeypatch, tmp_path):
+    # 20초쯤 끼어든 뒤 22초에 가장 가까워지는 장면
+    gap = np.full(N, 18.0)
+    gap[220] = 12
+    segment = make(cars=[(gap, side_move(200, 10))])
+    found = detect(segment)[0]
+    assert found["types"]["cutin"] != found["types"]["close"]
+    monkeypatch.setattr(export, "load_segment", lambda folder: segment)
+    row = {"주행": "a", "구간": "1", "초": str(found["index"] / 10)}
+    for scene_id in ("cutin-01", "close-01"):
+        monkeypatch.setitem(export.SCENES, scene_id, "시험")
+        scene = export.build_scene(scene_id, row, tmp_path)
+        moment = found["types"][scene_id.split("-")[0]] / 10
+        assert scene["frames"][80]["thw"] == scene["headline"]["value"]
+        assert scene["source"]["startSec"] == pytest.approx(moment - 8)
 
 
 def test_장면이_10개다():

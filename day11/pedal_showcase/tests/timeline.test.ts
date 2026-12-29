@@ -68,6 +68,8 @@ test('실제 장면의 어느 시각에서도 값이 깨지지 않는다', () =>
     }
     // 저장된 시각에서는 저장된 값이 그대로 나온다
     for (const saved of scene.frames) {
+      // null은 계산하면 0이 되므로 저장된 값을 직접 확인한다
+      assert.ok([saved.speed, saved.accel].every(Number.isFinite), `${id} ${saved.t}`)
       assert.equal(timeline.at(saved.t).gap, saved.gap, `${id} ${saved.t}`)
     }
   }
