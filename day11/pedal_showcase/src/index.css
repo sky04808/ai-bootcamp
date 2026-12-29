@@ -27,17 +27,109 @@ p {
   margin: 0;
 }
 
-.intro {
-  display: grid;
-  gap: 8px;
-  place-content: center;
-  min-height: 100vh;
-  text-align: center;
+h2,
+h3 {
+  margin: 0;
 }
 
-.intro h1 {
+a {
   color: var(--accent);
-  font-size: 40px;
+}
+
+button {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.top {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.top h1 {
+  color: var(--accent);
+  font-size: 22px;
+}
+
+main,
+footer {
+  padding: 16px 20px;
+}
+
+footer {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.player {
+  display: grid;
+  gap: 12px;
+}
+
+.views,
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.controls input {
+  flex: 1;
+  accent-color: var(--accent);
+}
+
+.clock {
+  font-variant-numeric: tabular-nums;
+}
+
+.screens {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.screen {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.screen h3 {
+  font-size: 14px;
+}
+
+.canvas {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.numbers {
+  font-variant-numeric: tabular-nums;
+}
+
+.numbers strong {
+  font-size: 18px;
+}
+
+.crash {
+  color: #ff7b72;
+  font-weight: 700;
 }
 
 .muted {
