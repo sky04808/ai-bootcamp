@@ -101,6 +101,11 @@ def detect(segment):
     return sorted(scenes, key=lambda scene: scene["index"])
 
 
+def can_clip(segment, index):
+    """앞 8초와 뒤 7초의 값이 모두 있어야 15초를 자를 수 있다."""
+    return index >= round(BEFORE / STEP) and index + round(AFTER / STEP) < len(segment.t)
+
+
 def analyze(folder):
     """구간 하나를 분석한다. 못 읽으면 이유를 돌려준다."""
     try:
@@ -114,7 +119,7 @@ def analyze(folder):
             "folder": folder,
             "time": time,
             "types": scene["types"],
-            "clip": time >= BEFORE and time + AFTER <= len(segment.t) * STEP + 1e-9,
+            "clip": can_clip(segment, scene["index"]),
             "values": {
                 kind: {
                     "speed": segment.speed[i], "accel": segment.accel[i],
@@ -163,7 +168,21 @@ def save_csv(path, rows):
 
 
 def row_key(row):
-    return row["종류"], row["주행"], str(row["구간"]), str(row["초"])
+    # Excel로 저장하면 21.0이 21로 바뀔 수 있어 숫자로 비교한다
+    return row["종류"], row["주행"], int(row["구간"]), round(float(row["초"]), 1)
+
+
+def keep_judgments(rows, old_rows):
+    """사람이 적은 판정과 메모를 새 표로 옮긴다.
+
+    새 후보에서 밀려난 장면도 판정이 있으면 번호를 "제외"로 바꿔 맨 아래에 남긴다.
+    """
+    judged = {row_key(row): row for row in old_rows if row["판정"] or row["메모"]}
+    result = []
+    for row in rows:
+        old = judged.pop(row_key(row), {})
+        result.append({**row, "판정": old.get("판정", ""), "메모": old.get("메모", "")})
+    return result + [{**row, "번호": "제외", "영상": ""} for row in judged.values()]
 
 
 def main():
@@ -191,12 +210,11 @@ def main():
     save_csv(ROOT / "pipeline/events.csv",
              [to_row(scene, kind) for scene in scenes for kind in scene["types"]])
 
-    # 다시 돌려도 사람이 적은 판정은 지우지 않는다
     path = ROOT / "pipeline/candidates.csv"
-    judged = {}
+    old_rows = []
     if path.exists():
         with open(path, encoding="utf-8-sig", newline="") as file:
-            judged = {row_key(row): row for row in csv.DictReader(file)}
+            old_rows = list(csv.DictReader(file))
 
     rows, clips = [], {}
     for kind, name in NAMES.items():
@@ -206,10 +224,9 @@ def main():
         for rank, scene in enumerate(usable[:TOP], 1):
             # 이름표가 둘인 장면은 영상 하나를 같이 쓴다
             video = clips.setdefault((scene["folder"], scene["time"]), f"{kind}-{rank:02d}.mp4")
-            row = {"번호": f"{kind}-{rank:02d}", **to_row(scene, kind), "영상": video}
-            old = judged.get(row_key(row), {})
-            row["판정"], row["메모"] = old.get("판정", ""), old.get("메모", "")
-            rows.append(row)
+            rows.append({"번호": f"{kind}-{rank:02d}", **to_row(scene, kind), "영상": video})
+    # 다시 돌려도 사람이 적은 판정은 지우지 않는다
+    rows = keep_judgments(rows, old_rows)
     if not rows:
         print("자를 수 있는 후보가 없음")
         return

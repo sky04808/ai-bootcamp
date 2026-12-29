@@ -74,9 +74,10 @@ def build_frames(segment, center):
 
 def build_scene(scene_id, row, data):
     segment = load_segment(data / row["주행"] / row["구간"])
-    center = round(float(row["초"]) / STEP)
-    found = next(s for s in detect(segment) if s["index"] == center)
+    marked = round(float(row["초"]) / STEP)
+    found = next(s for s in detect(segment) if s["index"] == marked)
     kind = scene_id.split("-")[0]
+    # 이름표가 둘인 장면은 종류마다 순간이 다르다. 고른 종류의 순간을 8초에 둔다
     index = found["types"][kind]
     lead = segment.lead[index]
     return {
@@ -89,9 +90,9 @@ def build_scene(scene_id, row, data):
         "focusId": segment.cars[lead].id if lead >= 0 else None,
         "source": {
             "chunk": CHUNK, "route": row["주행"], "segment": int(row["구간"]),
-            "startSec": round(float(row["초"]) - BEFORE, 1),
+            "startSec": round(index * STEP - BEFORE, 1),
         },
-        "frames": build_frames(segment, center),
+        "frames": build_frames(segment, index),
     }
 
 
@@ -124,7 +125,7 @@ def main():
         scene = build_scene(scene_id, row, data)
         write_json(folder / "scene.json", scene)
         source = data / row["주행"] / row["구간"] / "video.hevc"
-        cut_clip(source, folder / "video.mp4", float(row["초"]))
+        cut_clip(source, folder / "video.mp4", scene["source"]["startSec"] + BEFORE)
         subprocess.run(
             [find_ffmpeg(), "-v", "error", "-y", "-ss", str(BEFORE), "-i", str(folder / "video.mp4"),
              "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "4", str(folder / "thumb.jpg")],
