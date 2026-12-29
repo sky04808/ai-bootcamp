@@ -223,8 +223,9 @@ input[type='range'] {
 /* 하늘: 아래쪽 색은 Scene3D.tsx의 안개 색과 같아야 한다 */
 .canvas {
   position: relative;
+  width: 100%; /* 높이 상한에 걸려도 가로는 칸을 다 채운다 */
   aspect-ratio: 2.3 / 1;
-  max-height: 376px; /* 안내 문구가 두 줄인 상황에서도 1920×1080에 들어가게 한다 */
+  max-height: 340px; /* 안내 문구가 두 줄인 상황에서도 1920×1080에 들어가게 한다 */
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -494,6 +495,17 @@ input[type='range'] {
   max-width: 280px;
 }
 
+.setting > strong {
+  flex: none;
+  width: 3em;
+}
+
+/* 조작부 옆의 한 줄 설명. 자리가 모자라면 줄어들며 줄바꿈한다 */
+.setting > .hint {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .result {
   display: flex;
   gap: 32px;
@@ -524,6 +536,11 @@ input[type='range'] {
 
 .player.editing > .head {
   grid-column: 1 / -1;
+}
+
+/* 설정 칸을 넓혀 버튼과 설명이 한 줄에 들어가게 한다 */
+.player.editing .panels {
+  grid-template-columns: 1.7fr 1fr;
 }
 
 .player.editing > .editor {
