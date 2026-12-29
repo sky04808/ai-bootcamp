@@ -116,12 +116,16 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
     onApply(code)
   }
   const tracks = useMemo(() => buildTracks(scenario, result), [scenario, result])
-  const { getTime, seek, play, toggle, setRate, playing, rate } = useClock(tracks.duration, tracks.start, tracks.fastFrom, FAST_RATE)
+  const { getTime, seek, play, toggle, setRate, playing, rate } = useClock(tracks.duration, tracks.start, {
+    from: tracks.fastFrom,
+    until: tracks.fastUntil,
+    rate: FAST_RATE,
+  })
   // 재생은 변화가 거의 없어지면 끝내므로, 그 뒤에 조금 더 다가간 경우를 알린다
-  if (!result.collided && tracks.at(tracks.duration).acc.gap - result.minGap >= 0.15) {
+  if (tracks.closestAfterEnd && tracks.at(tracks.duration).acc.gap - result.minGap >= 0.05) {
     notice += ' 재생이 끝난 뒤에도 아주 천천히 다가가 최소 거리에 이릅니다.'
   }
-  const skipping = playing && time >= tracks.fastFrom && time < tracks.duration
+  const skipping = playing && time >= tracks.fastFrom && time < tracks.fastUntil
 
   // 숫자와 그래프도 3D와 같은 시계를 읽는다
   useEffect(() => {
@@ -178,14 +182,13 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
               <p className="numbers">
                 <Dial label="속도" value={kmh(now.real.speed)} unit="km/h" note={scenario.speedEstimated ? '추정' : ''} />
                 <Dial label="거리" value={now.real.gap.toFixed(1)} unit="m" />
-                {!crashed && now.real.ended && <span className="chip">기록 끝</span>}
               </p>
             }
             banner={
               crashed ? (
                 <strong className="banner crash">{crashText(now.real.speed)}</strong>
               ) : (
-                now.real.ended && <strong className="banner">충돌 피함</strong>
+                now.real.ended && <strong className="banner">기록 끝 · 충돌 피함</strong>
               )
             }
           >
@@ -209,6 +212,8 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
                     {now.acc.active ? 'ACC 운전 중' : '넘겨받기 전 (기록대로)'}
                   </span>
                 )}
+                {/* 재생 막대 옆에 두면 나타날 때 막대의 폭이 바뀌므로 화면 안에 둔다 */}
+                {skipping && <span className="chip">느린 구간 빠르게 넘김</span>}
               </p>
             }
             banner={
@@ -246,7 +251,6 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
           value={time}
           onChange={(event) => moveTo(Number(event.target.value))}
         />
-        {skipping && <span className="chip on">느린 구간 {FAST_RATE}배속</span>}
         <span className="clock">
           {time.toFixed(1)} / {tracks.duration.toFixed(1)}초
         </span>

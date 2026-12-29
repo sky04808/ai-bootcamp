@@ -12,6 +12,7 @@ const TAIL_STEPS = 15 // 끝난 뒤 1.5초를 더 보여준다
 const LEAD_STEPS = 80 // 기준 순간의 8초 전부터 보여준다
 const NEAR = 0.05 // 최소 거리에 이만큼(m) 안으로 들어오면 가장 가까운 순간으로 본다
 const CALM = 0.1 // 속도 차이(m/s)와 가속도(m/s²)가 이보다 작으면 자리를 잡은 것으로 본다
+const HOLD_STEPS = 10 // 기록이 끝난 뒤 1초는 빠르게 넘기지 않는다. 실제 충돌 장면이 이때 나온다
 const SLOW = { speed: 1, accel: 0.5 } // 이보다 느리게 다가가는 구간은 빠르게 넘긴다
 export const FAST_RATE = 4 // 빠르게 넘길 때의 배속
 
@@ -32,7 +33,9 @@ export type Moment = {
 export type Tracks = {
   duration: number
   start: number // 처음 재생을 시작하는 시각
-  fastFrom: number // 이 시각부터는 거의 변화가 없어 빠르게 넘긴다. 없으면 Infinity
+  fastFrom: number // 이 시각부터 fastUntil까지는 거의 변화가 없어 빠르게 넘긴다. 없으면 Infinity
+  fastUntil: number
+  closestAfterEnd: boolean // 가장 가까운 순간이 재생이 끝난 뒤에 온다
   takeoverTime: number
   recordEnd: number
   refTime: number
@@ -59,11 +62,18 @@ export function buildTracks(scenario: Scenario, result: SimResult): Tracks {
   const quiet = (i: number, speed: number, accel: number) =>
     Math.abs(steps[i].speed - leadSpeed(i)) < speed && Math.abs(steps[i].accel) < accel
   while (calm > result.takeoverIndex && quiet(calm - 1, CALM, CALM)) calm--
-  while (slow > Math.max(last, result.takeoverIndex) && quiet(slow - 1, SLOW.speed, SLOW.accel)) slow--
+  const hold = Math.max(last + HOLD_STEPS, result.takeoverIndex)
+  while (slow > hold && quiet(slow - 1, SLOW.speed, SLOW.accel)) slow--
+  // 가장 가까운 순간이 재생이 끝난 뒤에 오는지. 아주 느리게 다가가는 중에 재생을 끝낸 경우다
+  let closest = result.takeoverIndex
+  for (let i = closest; i <= simLast; i++) if (steps[i].gap < steps[closest].gap) closest = i
   const end = result.collided ? Math.max(last, simLast) : Math.max(last, Math.min(near, calm))
   const count = end + 1 + TAIL_STEPS
-  // 처음 재생은 기준 순간의 조금 앞에서 시작한다. 앞부분은 재생 막대로 되돌려 볼 수 있다
-  const startIndex = Math.max(0, Math.min(Math.round(scenario.refTime / STEP), near) - LEAD_STEPS)
+  // 처음 재생은 기준 순간의 8초 전에서 시작한다. ACC가 그보다 먼저 충돌하면 그 충돌의 8초 전에서 시작한다.
+  // 앞부분은 재생 막대로 되돌려 볼 수 있다
+  const refIndex = Math.round(scenario.refTime / STEP)
+  const startIndex = Math.max(0, (result.collided ? Math.min(refIndex, simLast) : refIndex) - LEAD_STEPS)
+  const fast = !result.collided && slow < end
 
   const leadX = [0]
   for (let i = 1; i < count; i++) leadX.push(leadX[i - 1] + leadSpeed(i - 1) * STEP)
@@ -109,24 +119,27 @@ export function buildTracks(scenario: Scenario, result: SimResult): Tracks {
   function at(time: number): Moment {
     const accLimit = result.collided ? simLast : Math.min(simLast, count - 1)
     return {
-      real: { ...sample(time, last, realAt), ended: time >= last * STEP },
+      real: { ...sample(time, last, realAt), ended: time >= last / 10 },
       acc: {
         ...sample(time, accLimit, accAt),
-        active: time >= result.takeoverIndex * STEP,
-        collided: result.collided && time >= simLast * STEP,
+        active: time >= result.takeoverIndex / 10,
+        collided: result.collided && time >= simLast / 10,
       },
     }
   }
 
   return {
-    duration: (count - 1) * STEP,
-    start: startIndex * STEP,
-    fastFrom: !result.collided && slow < end ? slow * STEP : Infinity,
-    takeoverTime: result.takeoverIndex * STEP,
-    recordEnd: last * STEP,
+    // 0.1을 곱하면 20.900000000000002처럼 오차가 생겨 재생 막대의 끝과 어긋난다. 그래서 10으로 나눈다
+    duration: (count - 1) / 10,
+    start: startIndex / 10,
+    fastFrom: fast ? slow / 10 : Infinity,
+    fastUntil: fast ? end / 10 : Infinity,
+    closestAfterEnd: !result.collided && closest > count - 1,
+    takeoverTime: result.takeoverIndex / 10,
+    recordEnd: last / 10,
     refTime: scenario.refTime,
-    realCrashTime: scenario.kind === 'crash' ? last * STEP : null,
-    accCrashTime: result.collided ? simLast * STEP : null,
+    realCrashTime: scenario.kind === 'crash' ? last / 10 : null,
+    accCrashTime: result.collided ? simLast / 10 : null,
     at,
   }
 }
