@@ -233,19 +233,6 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
       </div>
 
       <div className="panels">
-        {editing && (
-          <Editor
-            code={draft}
-            changed={draft !== applied}
-            problem={problem}
-            onChange={onDraft}
-            onApply={() => applyCode(draft)}
-            onReset={() => {
-              onDraft(DEFAULT_CODE)
-              applyCode(DEFAULT_CODE)
-            }}
-          />
-        )}
         <div className="panel">
           <div className="setting">
             <span id="mode-name">ACC 계산식</span>
@@ -315,6 +302,20 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
           </p>
         </div>
       </div>
+      {/* 편집기는 오른쪽에 세로로 길게 둔다. 코드를 고치면서 3D와 그래프를 함께 본다 */}
+      {editing && (
+        <Editor
+          code={draft}
+          changed={draft !== applied}
+          problem={problem}
+          onChange={onDraft}
+          onApply={() => applyCode(draft)}
+          onReset={() => {
+            onDraft(DEFAULT_CODE)
+            applyCode(DEFAULT_CODE)
+          }}
+        />
+      )}
     </section>
   )
 }
