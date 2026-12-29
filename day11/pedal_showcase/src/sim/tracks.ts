@@ -30,6 +30,8 @@ export type Tracks = {
   takeoverTime: number
   recordEnd: number
   refTime: number
+  realCrashTime: number | null // 실제로 충돌한 시각. 충돌하지 않았으면 null
+  accCrashTime: number | null // ACC가 충돌한 시각
   at: (time: number) => Moment
 }
 
@@ -110,6 +112,8 @@ export function buildTracks(scenario: Scenario, result: SimResult): Tracks {
     takeoverTime: result.takeoverIndex * STEP,
     recordEnd: last * STEP,
     refTime: scenario.refTime,
+    realCrashTime: scenario.kind === 'crash' ? last * STEP : null,
+    accCrashTime: result.collided ? simLast * STEP : null,
     at,
   }
 }

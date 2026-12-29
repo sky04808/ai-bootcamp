@@ -15,9 +15,21 @@ const Scene3D = lazy(() => import('./scene/Scene3D.tsx').then((module) => ({ def
 const RATES = [0.5, 1]
 const LEAD_IN = 2 // 넘겨받는 시점을 고르면 그 몇 초 전부터 다시 보여준다
 
-function Screen({ children }: { children: React.ReactNode }) {
+function Dial({ label, value, unit, note = '' }: { label: string; value: string | number; unit: string; note?: string }) {
+  return (
+    <span className="dial">
+      <span>{label}</span>
+      <strong>{value}</strong>
+      {unit}
+      {note && <em>{note}</em>}
+    </span>
+  )
+}
+
+function Screen({ children, hud }: { children: React.ReactNode; hud: React.ReactNode }) {
   return (
     <div className="canvas">
+      {hud}
       <ErrorBoundary fallback={<p className="canvas-message">3D를 표시하지 못했습니다. 숫자와 그래프는 그대로 볼 수 있습니다.</p>}>
         <Suspense fallback={<p className="canvas-message">3D 불러오는 중</p>}>{children}</Suspense>
       </ErrorBoundary>
@@ -82,33 +94,48 @@ export function Player({ scenario }: { scenario: Scenario }) {
 
       <div className="screens">
         <div className="screen">
-          <h3>실제 운전 (기록)</h3>
-          <Screen>
+          <div className="screen-head">
+            <h3>
+              실제 운전 <small>기록</small>
+            </h3>
+            <span className={scenario.kind === 'crash' ? 'verdict crash' : 'verdict'}>{realOutcome(scenario)}</span>
+          </div>
+          <Screen
+            hud={
+              <p className="numbers">
+                <Dial label="속도" value={kmh(now.real.speed)} unit="km/h" note={scenario.speedEstimated ? '추정' : ''} />
+                <Dial label="거리" value={now.real.gap.toFixed(1)} unit="m" />
+                {crashed && <span className="chip crash">{crashText(now.real.speed)}</span>}
+                {!crashed && now.real.ended && <span className="chip">기록 끝</span>}
+              </p>
+            }
+          >
             <Scene3D tracks={tracks} side="real" view={view} getTime={getTime} />
           </Screen>
-          <p className="numbers">
-            거리 <strong>{now.real.gap.toFixed(1)}m</strong> · 속도 <strong>{kmh(now.real.speed)}km/h</strong>
-            {scenario.speedEstimated && <span className="muted"> 추정</span>}
-            {crashed && <span className="crash"> {crashText(now.real.speed)}</span>}
-            {!crashed && now.real.ended && <span className="muted"> 기록 끝</span>}
-          </p>
         </div>
         <div className="screen">
-          <h3>ACC 운전 (시뮬레이션)</h3>
-          <Screen>
+          <div className="screen-head">
+            <h3>
+              ACC 운전 <small>시뮬레이션</small>
+            </h3>
+            <span className={result.collided ? 'verdict crash' : 'verdict on'}>{accOutcome(result)}</span>
+          </div>
+          <Screen
+            hud={
+              <p className="numbers">
+                <Dial label="속도" value={kmh(now.acc.speed)} unit="km/h" note={scenario.speedEstimated ? '추정' : ''} />
+                <Dial label="거리" value={now.acc.gap.toFixed(1)} unit="m" />
+                {now.acc.collided && <span className="chip crash">{crashText(now.acc.speed)}</span>}
+                {!now.acc.collided && (
+                  <span className={now.acc.active ? 'chip on' : 'chip'}>
+                    {now.acc.active ? 'ACC 운전 중' : '넘겨받기 전 (기록대로)'}
+                  </span>
+                )}
+              </p>
+            }
+          >
             <Scene3D tracks={tracks} side="acc" view={view} getTime={getTime} />
           </Screen>
-          <p className="numbers">
-            거리 <strong>{now.acc.gap.toFixed(1)}m</strong> · 속도 <strong>{kmh(now.acc.speed)}km/h</strong>
-            {scenario.speedEstimated && <span className="muted"> 추정</span>}
-            {now.acc.collided && <span className="crash"> {crashText(now.acc.speed)}</span>}
-            {!now.acc.collided && (
-              <span className={now.acc.active ? 'on' : 'muted'}>
-                {' '}
-                {now.acc.active ? 'ACC 운전 중' : '넘겨받기 전 (기록대로)'}
-              </span>
-            )}
-          </p>
         </div>
       </div>
 

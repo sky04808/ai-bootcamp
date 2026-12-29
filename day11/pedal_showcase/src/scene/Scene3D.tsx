@@ -1,84 +1,248 @@
 import { Canvas, useFrame } from '@react-three/fiber'
-import { memo, useRef } from 'react'
-import type { Group, MeshStandardMaterial, PerspectiveCamera } from 'three'
+import { memo, useCallback, useImperativeHandle, useMemo, useRef } from 'react'
+import {
+  ExtrudeGeometry,
+  Matrix4,
+  Shape,
+  Vector3,
+  type Group,
+  type InstancedMesh,
+  type Mesh,
+  type MeshBasicMaterial,
+  type MeshStandardMaterial,
+  type PerspectiveCamera,
+} from 'three'
 import { CAR_LENGTH, CAR_WIDTH, type Tracks } from '../sim/tracks.ts'
 import type { View } from './views.ts'
 
-// 위치: 앞쪽이 x, 위가 y. 내 차로의 가운데가 z = 0이다
+// 위치: 앞쪽이 x, 위가 y. 내 차로의 가운데가 z = 0이고, 카메라 쪽이 +z다
 const LANE = 3.5
-const DASH = 3
-const DASH_PERIOD = 12
-const ROAD_LENGTH = 480
+const ROAD_WIDTH = LANE * 3
+const SHOULDER = 1.6
+const EDGE = ROAD_WIDTH / 2 + SHOULDER // 가드레일이 서는 곳
+const PERIOD = 24 // 도로 무늬가 되풀이되는 길이. 도로는 이만큼씩 옮겨 다닌다
+const ROAD_LENGTH = 720
+const WHEEL = 0.33
+const FOG = '#2c3148' // index.css의 하늘 아래쪽 색과 같아야 한다
 
-const COLORS = { me: '#3b82f6', lead: '#ef4444' }
+const COLORS = { me: '#3b82f6', lead: '#d5dde3' }
+// 거리가 가까울수록 눈에 띄는 색
+const gapColor = (gap: number) => (gap < 5 ? '#ff5d52' : gap < 10 ? '#fbbf24' : '#2dd4bf')
+// 움직임을 줄이도록 설정한 사람에게는 흔들림과 번쩍임을 끈다
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-type CarProps = {
-  color: string
-  group: React.RefObject<Group | null>
-  lights: React.RefObject<MeshStandardMaterial | null>
+// 옆에서 본 차체 모양을 폭만큼 밀어내 만든다
+function profile(points: [number, number][], width: number) {
+  const shape = new Shape()
+  points.forEach(([x, y], i) => (i === 0 ? shape.moveTo(x, y) : shape.lineTo(x, y)))
+  const geometry = new ExtrudeGeometry(shape, { depth: width, bevelEnabled: false })
+  geometry.translate(0, 0, -width / 2)
+  return geometry
 }
+const HALF = CAR_LENGTH / 2
+const BODY = profile(
+  [
+    [-HALF, 0.32],
+    [-HALF, 0.95],
+    [-HALF + 0.25, 1.03],
+    [1.1, 1.03],
+    [HALF - 0.2, 0.9],
+    [HALF, 0.7],
+    [HALF, 0.32],
+  ],
+  CAR_WIDTH,
+)
+const CABIN = profile(
+  [
+    [-1.4, 1.03],
+    [-0.9, 1.47],
+    [0.45, 1.47],
+    [1.1, 1.03],
+  ],
+  CAR_WIDTH * 0.86,
+)
+const WHEELS: [number, number][] = [
+  [1.4, 1],
+  [1.4, -1],
+  [-1.4, 1],
+  [-1.4, -1],
+]
 
-// 차의 가운데가 원점이다. 뒤쪽에 브레이크등이 있다
-function Car({ color, group, lights }: CarProps) {
+type CarApi = { update: (center: number, braking: boolean) => void }
+
+// 차의 가운데가 원점이다
+function Car({ color, ref }: { color: string; ref: React.Ref<CarApi> }) {
+  const group = useRef<Group>(null)
+  const tail = useRef<MeshStandardMaterial>(null)
+  const glow = useRef<MeshBasicMaterial>(null)
+  const wheels = useRef<(Group | null)[]>([])
+
+  useImperativeHandle(ref, () => ({
+    update(center, braking) {
+      group.current?.position.set(center, 0, 0)
+      if (tail.current) tail.current.emissiveIntensity = braking ? 4 : 0.5
+      if (glow.current) glow.current.opacity = braking ? 0.32 : 0
+      for (const wheel of wheels.current) if (wheel) wheel.rotation.z = -center / WHEEL
+    },
+  }))
+
   return (
     <group ref={group}>
-      <mesh position={[0, 0.6, 0]}>
-        <boxGeometry args={[CAR_LENGTH, 0.75, CAR_WIDTH]} />
-        <meshStandardMaterial color={color} />
+      <mesh geometry={BODY}>
+        <meshStandardMaterial color={color} metalness={0.35} roughness={0.45} flatShading />
       </mesh>
-      <mesh position={[-0.25, 1.2, 0]}>
-        <boxGeometry args={[CAR_LENGTH * 0.5, 0.5, CAR_WIDTH * 0.85]} />
-        <meshStandardMaterial color={color} />
+      <mesh geometry={CABIN}>
+        <meshStandardMaterial color="#0c1218" metalness={0.6} roughness={0.2} flatShading />
       </mesh>
-      <mesh position={[-CAR_LENGTH / 2 - 0.02, 0.72, 0]}>
-        <boxGeometry args={[0.06, 0.18, CAR_WIDTH * 0.9]} />
-        <meshStandardMaterial ref={lights} color="#3a0d0d" emissive="#ff2a2a" emissiveIntensity={0} />
+      <mesh position={[-0.225, 1.49, 0]}>
+        <boxGeometry args={[1.37, 0.05, CAR_WIDTH * 0.87]} />
+        <meshStandardMaterial color={color} metalness={0.35} roughness={0.45} />
+      </mesh>
+      {WHEELS.map(([x, side], i) => (
+        <group
+          key={i}
+          position={[x, WHEEL, side * (CAR_WIDTH / 2 - 0.1)]}
+          ref={(wheel) => {
+            wheels.current[i] = wheel
+          }}
+        >
+          <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[WHEEL, WHEEL, 0.24, 16]} />
+            <meshStandardMaterial color="#0b0d0f" roughness={0.9} />
+          </mesh>
+          {/* 바퀴가 도는 것이 보이도록 살을 붙인다 */}
+          <mesh>
+            <boxGeometry args={[WHEEL * 1.5, 0.07, 0.26]} />
+            <meshStandardMaterial color="#8a949c" metalness={0.6} roughness={0.4} />
+          </mesh>
+        </group>
+      ))}
+      {/* 후미등: 브레이크를 밟으면 밝아진다 */}
+      <mesh position={[-HALF - 0.01, 0.8, 0]}>
+        <boxGeometry args={[0.06, 0.14, CAR_WIDTH * 0.92]} />
+        <meshStandardMaterial ref={tail} color="#3a0d0d" emissive="#ff2a2a" emissiveIntensity={0.5} />
+      </mesh>
+      <mesh position={[HALF - 0.04, 0.74, 0]}>
+        <boxGeometry args={[0.06, 0.1, CAR_WIDTH * 0.9]} />
+        <meshStandardMaterial color="#fff4d6" emissive="#fff0c2" emissiveIntensity={1.6} />
+      </mesh>
+      {/* 차 아래 그림자와 브레이크등이 바닥에 비친 빛 */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
+        <planeGeometry args={[CAR_LENGTH + 0.5, CAR_WIDTH + 0.5]} />
+        <meshBasicMaterial color="#000" transparent opacity={0.4} depthWrite={false} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-HALF - 1.3, 0.02, 0]}>
+        <planeGeometry args={[2.6, CAR_WIDTH + 0.4]} />
+        <meshBasicMaterial ref={glow} color="#ff2a2a" transparent opacity={0} depthWrite={false} />
       </mesh>
     </group>
   )
 }
 
-function Road({ group }: { group: React.RefObject<Group | null> }) {
-  const lines = [-1.5, -0.5, 0.5, 1.5].map((n) => n * LANE)
-  const starts: number[] = []
-  for (let x = -ROAD_LENGTH / 2; x < ROAD_LENGTH / 2; x += DASH_PERIOD) starts.push(x)
+// 같은 모양을 여러 곳에 한 번에 그린다
+function Repeat({ at, children }: { at: [number, number, number][]; children: React.ReactNode }) {
+  const place = useCallback(
+    (mesh: InstancedMesh | null) => {
+      if (!mesh) return
+      const matrix = new Matrix4()
+      at.forEach(([x, y, z], i) => mesh.setMatrixAt(i, matrix.makeTranslation(x, y, z)))
+      mesh.instanceMatrix.needsUpdate = true
+    },
+    [at],
+  )
+  return (
+    <instancedMesh ref={place} args={[undefined, undefined, at.length]} frustumCulled={false}>
+      {children}
+    </instancedMesh>
+  )
+}
+
+function along(step: number, y: number, zs: number[]): [number, number, number][] {
+  const points: [number, number, number][] = []
+  for (const z of zs) for (let x = -ROAD_LENGTH / 2; x < ROAD_LENGTH / 2; x += step) points.push([x, y, z])
+  return points
+}
+const DASHES = along(12, 0.01, [-LANE / 2, LANE / 2])
+const FAR_POSTS = along(6, 0.35, [-EDGE])
+const NEAR_POSTS = along(6, 0.35, [EDGE])
+const POLES = along(PERIOD, 3.5, [-EDGE - 0.6]) // 카메라를 가리지 않도록 먼 쪽에만 세운다
+const LAMPS = along(PERIOD, 7, [-EDGE + 0.4])
+
+type RoadProps = { group: React.RefObject<Group | null>; nearRail: React.RefObject<Group | null> }
+
+function Road({ group, nearRail }: RoadProps) {
+  const rail = (z: number) => (
+    <mesh position={[0, 0.62, z]}>
+      <boxGeometry args={[ROAD_LENGTH, 0.28, 0.06]} />
+      <meshStandardMaterial color="#8b959e" metalness={0.7} roughness={0.4} />
+    </mesh>
+  )
+  const posts = (at: [number, number, number][]) => (
+    <Repeat at={at}>
+      <boxGeometry args={[0.12, 0.7, 0.12]} />
+      <meshStandardMaterial color="#6a747c" />
+    </Repeat>
+  )
   return (
     <group ref={group}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[ROAD_LENGTH, LANE * 3 + 1]} />
-        <meshStandardMaterial color="#1b242b" />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.03, 0]}>
+        <planeGeometry args={[3000, 3000]} />
+        <meshStandardMaterial color="#1c2726" roughness={1} />
       </mesh>
-      {lines.map((z) =>
-        starts.map((x) => (
-          <mesh key={`${z}/${x}`} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.02, z]}>
-            <planeGeometry args={[DASH, 0.15]} />
-            <meshBasicMaterial color="#9fb0ba" />
-          </mesh>
-        )),
-      )}
+      <mesh rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[ROAD_LENGTH, EDGE * 2]} />
+        <meshStandardMaterial color="#313a44" roughness={0.9} />
+      </mesh>
+      <Repeat at={DASHES}>
+        <boxGeometry args={[3, 0.01, 0.15]} />
+        <meshBasicMaterial color="#c7d0d6" />
+      </Repeat>
+      {[-ROAD_WIDTH / 2, ROAD_WIDTH / 2].map((z) => (
+        <mesh key={z} position={[0, 0.01, z]}>
+          <boxGeometry args={[ROAD_LENGTH, 0.01, 0.15]} />
+          <meshBasicMaterial color={z < 0 ? '#d9b44a' : '#c7d0d6'} />
+        </mesh>
+      ))}
+      {rail(-EDGE)}
+      {posts(FAR_POSTS)}
+      {/* 카메라 쪽 가드레일은 옆에서 볼 때 화면을 가리므로 그때만 숨긴다 */}
+      <group ref={nearRail}>
+        {rail(EDGE)}
+        {posts(NEAR_POSTS)}
+      </group>
+      <Repeat at={POLES}>
+        <boxGeometry args={[0.16, 7, 0.16]} />
+        <meshStandardMaterial color="#3d464e" />
+      </Repeat>
+      <Repeat at={LAMPS}>
+        <boxGeometry args={[0.5, 0.12, 1.6]} />
+        <meshStandardMaterial color="#ffe2a8" emissive="#ffcf80" emissiveIntensity={2} />
+      </Repeat>
     </group>
   )
 }
 
 type Props = { tracks: Tracks; side: 'real' | 'acc'; view: View; getTime: () => number }
+// 3D 위에 겹쳐 그리는 것: 거리 숫자와 충돌 표시
+type Overlay = { flash: number; crashed: boolean; shown: boolean; left: number; top: number; color: string; gap: number }
 
-function World({ tracks, side, view, getTime }: Props) {
-  const me = useRef<Group>(null)
-  const lead = useRef<Group>(null)
+function World({ tracks, side, view, getTime, paint }: Props & { paint: (overlay: Overlay) => void }) {
+  const me = useRef<CarApi>(null)
+  const lead = useRef<CarApi>(null)
   const road = useRef<Group>(null)
-  const myLights = useRef<MeshStandardMaterial>(null)
-  const leadLights = useRef<MeshStandardMaterial>(null)
+  const nearRail = useRef<Group>(null)
+  const ruler = useRef<Mesh>(null)
+  const rulerColor = useRef<MeshBasicMaterial>(null)
+  const point = useMemo(() => new Vector3(), [])
 
   useFrame(({ camera, gl, size }) => {
     const time = getTime()
     const now = tracks.at(time)
     const car = now[side]
 
-    const myCenter = car.x - CAR_LENGTH / 2
-    me.current?.position.set(myCenter, 0, 0)
-    lead.current?.position.set(car.leadX + CAR_LENGTH / 2, 0, 0)
-    if (myLights.current) myLights.current.emissiveIntensity = car.braking ? 2.5 : 0
-    if (leadLights.current) leadLights.current.emissiveIntensity = car.leadBraking ? 2.5 : 0
+    const myCenter = car.x - HALF
+    me.current?.update(myCenter, car.braking)
+    lead.current?.update(car.leadX + HALF, car.leadBraking)
 
     // 두 화면이 같은 자리를 같은 크기로 보도록, 더 먼 쪽의 거리에 맞춘다
     const span = Math.min(70, Math.max(6, now.real.gap, now.acc.gap))
@@ -98,13 +262,43 @@ function World({ tracks, side, view, getTime }: Props) {
       camera.lookAt(center, 0, 0)
     } else {
       camera.up.set(0, 1, 0)
-      camera.position.set(myCenter - 9, 4, 0)
-      camera.lookAt(myCenter + 12, 0.8, 0)
+      camera.position.set(myCenter - 10.5, 4.4, 0)
+      camera.lookAt(myCenter + 7, 0.6, 0)
     }
 
-    // 도로는 카메라를 따라다닌다. 차로선 간격만큼씩 옮겨서 선이 흐르는 것처럼 보인다
+    // 충돌한 화면만 잠깐 흔들리고 붉게 번쩍인다. 시각으로 정하므로 되감아도 똑같이 보인다
+    const crashAt = side === 'real' ? tracks.realCrashTime : tracks.accCrashTime
+    const since = crashAt === null ? -1 : time - crashAt
+    const hit = since >= 0 && since < 0.6 && !calm ? 1 - since / 0.6 : 0
+    if (hit > 0) {
+      camera.position.x += Math.cos(since * 70) * 0.3 * hit
+      camera.position.y += Math.sin(since * 90) * 0.3 * hit
+    }
+
+    // 두 차 사이 바닥에 거리를 그리고, 그 옆에 숫자를 띄운다
+    const shown = car.gap > 0.05
+    const color = gapColor(car.gap)
+    if (ruler.current) {
+      ruler.current.visible = shown
+      ruler.current.position.set(car.x + car.gap / 2, 0.03, 0)
+      ruler.current.scale.x = Math.max(car.gap, 0.001)
+      rulerColor.current?.color.set(color)
+    }
+    point.set(car.x + car.gap / 2, 0, 2).project(camera)
+    paint({
+      flash: hit * 0.5,
+      crashed: since >= 0,
+      shown: shown && point.z < 1,
+      left: ((point.x + 1) / 2) * size.width,
+      top: ((1 - point.y) / 2) * size.height,
+      color,
+      gap: car.gap,
+    })
+
+    // 도로는 카메라를 따라다닌다. 무늬 길이만큼씩 옮겨서 차로선과 가로등이 흐르는 것처럼 보인다
     const focus = view === 'behind' ? myCenter : center
-    road.current?.position.set(Math.round(focus / DASH_PERIOD) * DASH_PERIOD, 0, 0)
+    if (nearRail.current) nearRail.current.visible = view !== 'side'
+    road.current?.position.set(Math.round(focus / PERIOD) * PERIOD, 0, 0)
 
     // 화면에 그린 값. 두 화면이 맞는지 확인할 때 쓴다
     const data = gl.domElement.dataset
@@ -115,20 +309,41 @@ function World({ tracks, side, view, getTime }: Props) {
 
   return (
     <>
-      <ambientLight intensity={1.4} />
-      <directionalLight position={[-10, 20, 10]} intensity={1.6} />
-      <Road group={road} />
-      <Car color={COLORS.me} group={me} lights={myLights} />
-      <Car color={COLORS.lead} group={lead} lights={leadLights} />
+      <fog attach="fog" args={[FOG, 45, 320]} />
+      <hemisphereLight args={['#9db0e6', '#2a2420', 2.4]} />
+      <directionalLight position={[-40, 14, 30]} intensity={3} color="#ffd2a6" />
+      <Road group={road} nearRail={nearRail} />
+      <Car color={COLORS.me} ref={me} />
+      <Car color={COLORS.lead} ref={lead} />
+      <mesh ref={ruler}>
+        <boxGeometry args={[1, 0.01, 0.22]} />
+        <meshBasicMaterial ref={rulerColor} transparent opacity={0.9} />
+      </mesh>
     </>
   )
 }
 
 export const Scene3D = memo(function Scene3D(props: Props) {
+  const stage = useRef<HTMLDivElement>(null)
+  const label = useRef<HTMLSpanElement>(null)
+  const flash = useRef<HTMLDivElement>(null)
+  const paint = useCallback((overlay: Overlay) => {
+    if (flash.current) flash.current.style.opacity = String(overlay.flash)
+    if (stage.current) stage.current.dataset.crashed = String(overlay.crashed)
+    if (!label.current) return
+    label.current.style.opacity = overlay.shown ? '1' : '0'
+    label.current.style.transform = `translate(${overlay.left.toFixed(1)}px, ${overlay.top.toFixed(1)}px) translate(-50%, -50%)`
+    label.current.style.color = overlay.color
+    label.current.textContent = `${overlay.gap.toFixed(1)}m`
+  }, [])
   return (
-    <Canvas camera={{ position: [0, 5, 20], fov: 40, near: 0.1, far: 600 }}>
-      <color attach="background" args={['#0a1013']} />
-      <World {...props} />
-    </Canvas>
+    <div className="stage" ref={stage}>
+      {/* 하늘은 뒤의 배경색이 비쳐 보인다 */}
+      <Canvas camera={{ position: [0, 5, 20], fov: 40, near: 0.1, far: 900 }}>
+        <World {...props} paint={paint} />
+      </Canvas>
+      <span className="gap-label" ref={label} aria-hidden="true" />
+      <div className="flash" ref={flash} />
+    </div>
   )
 })

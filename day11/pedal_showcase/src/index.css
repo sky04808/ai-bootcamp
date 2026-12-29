@@ -1,13 +1,14 @@
 :root {
   color-scheme: dark;
-  --bg: #0a1013;
-  --panel: #111a1f;
-  --line: #24323a;
+  --bg: #080c11;
+  --panel: #101820;
+  --line: #22303a;
+  --danger: #ff5d52;
   --text: #e4edf0;
   --muted: #93a5ae;
   --accent: #2dd4bf;
   --me: #3b82f6;
-  --lead: #ef4444;
+  --lead: #d5dde3;
   --other: #8b98a5;
 }
 
@@ -40,15 +41,30 @@ a {
 button {
   padding: 6px 12px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--panel);
   color: var(--text);
   font: inherit;
   cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+
+button:hover:not(:disabled) {
+  border-color: #3b4f5c;
+  background: #16212a;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 button[aria-pressed='true'] {
   border-color: var(--accent);
+  background: #10292b;
   color: var(--accent);
 }
 
@@ -63,6 +79,11 @@ button[aria-pressed='true'] {
 .top h1 {
   color: var(--accent);
   font-size: 22px;
+  letter-spacing: -0.02em;
+}
+
+.top p {
+  color: var(--muted);
 }
 
 main,
@@ -111,7 +132,7 @@ input[type='range'] {
 
 .kind.crash,
 .crash {
-  color: #ff7b72;
+  color: var(--danger);
 }
 
 .player {
@@ -162,15 +183,125 @@ input[type='range'] {
   min-width: 0;
 }
 
-.screen h3 {
-  font-size: 14px;
+.screen-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
+.screen h3 {
+  font-size: 15px;
+}
+
+.screen h3 small {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* 이 화면의 결과 */
+.verdict {
+  padding: 2px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  font-weight: 700;
+}
+
+.verdict.on {
+  border-color: var(--accent);
+  background: #10292b;
+}
+
+.verdict.crash {
+  border-color: var(--danger);
+  background: #2e1414;
+}
+
+/* 하늘: 아래쪽 색은 Scene3D.tsx의 안개 색과 같아야 한다 */
 .canvas {
-  aspect-ratio: 2.4 / 1;
+  position: relative;
+  aspect-ratio: 2.3 / 1;
   overflow: hidden;
   border: 1px solid var(--line);
+  border-radius: 8px;
+  background: linear-gradient(#05080f 0%, #151c33 14%, #2c3148 24%, #2c3148 100%);
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+}
+
+.stage::after {
+  position: absolute;
+  inset: 0;
+  border: 2px solid transparent;
+  border-radius: 7px;
+  content: '';
+  pointer-events: none;
+  transition: border-color 0.2s;
+}
+
+.stage[data-crashed='true']::after {
+  border-color: var(--danger);
+}
+
+.flash {
+  position: absolute;
+  inset: 0;
+  background: var(--danger);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gap-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 6px;
   border-radius: 4px;
+  background: rgb(5 8 15 / 75%);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* 화면 위에 띄우는 계기판 */
+.canvas .numbers {
+  position: absolute;
+  z-index: 1;
+  bottom: 8px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: rgb(5 8 15 / 72%);
+  color: var(--muted);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.dial span {
+  margin-right: 6px;
+}
+
+.dial em {
+  margin-left: 4px;
+  font-style: normal;
+}
+
+.chip {
+  padding: 1px 8px;
+  border: 1px solid currentcolor;
+  border-radius: 999px;
 }
 
 .canvas-message {
@@ -181,7 +312,13 @@ input[type='range'] {
 }
 
 .numbers strong {
-  font-size: 18px;
+  display: inline-block;
+  min-width: 1.6em;
+  margin-right: 2px;
+  color: var(--text);
+  font-size: 22px;
+  line-height: 1.2;
+  text-align: right;
 }
 
 .crash {
@@ -228,11 +365,25 @@ input[type='range'] {
   background: var(--me);
 }
 
+.key.danger {
+  height: 8px;
+  background: rgb(255 93 82 / 30%);
+}
+
+.danger {
+  fill: rgb(255 93 82 / 12%);
+}
+
+.area {
+  fill: rgb(59 130 246 / 14%);
+}
+
 .plot {
   position: relative;
   height: 96px;
+  overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 8px;
   background: var(--panel);
   cursor: pointer;
 }
@@ -321,7 +472,7 @@ input[type='range'] {
   gap: 10px;
   padding: 12px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 8px;
   background: var(--panel);
 }
 

@@ -99,6 +99,10 @@ test('ACC가 충돌하면 오른쪽 화면은 닿은 채로 멈춘다', () => {
   assert.equal(end.speed, result.collisionSpeed)
   assert.deepEqual(tracks.at(tracks.duration).acc, end)
   assert.ok(tracks.duration >= hit)
+  assert.equal(tracks.accCrashTime, hit)
+  assert.equal(tracks.realCrashTime, tracks.recordEnd)
+  const safe = buildTracks(find('8900'), simulate(find('8900'), { targetGap: 1.5, takeover: null, controller: basicAcc }))
+  assert.deepEqual([safe.realCrashTime, safe.accCrashTime], [null, null])
 })
 
 test('재생은 기록의 끝과 가장 가까웠던 순간을 모두 담는다', () => {

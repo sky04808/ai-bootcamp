@@ -4,6 +4,7 @@ import type { Tracks } from './sim/tracks.ts'
 
 const WIDTH = 1000
 const HEIGHT = 120
+const DANGER = 5 // 이 거리(m) 아래를 붉게 표시한다
 
 type Props = { tracks: Tracks; time: number; refLabel: string; onSeek: (time: number) => void }
 
@@ -30,10 +31,16 @@ const Lines = memo(function Lines({ tracks }: { tracks: Tracks }) {
       })
       .join(' ')
 
+  const area = (points: [number, number][]) =>
+    `${path(points)} L${((points[points.length - 1][0] / tracks.duration) * WIDTH).toFixed(1)} ${HEIGHT} L${((points[0][0] / tracks.duration) * WIDTH).toFixed(1)} ${HEIGHT} Z`
+
   return (
     <>
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true">
+        {/* 5m 아래는 위험한 거리로 표시한다 */}
+        <rect x="0" width={WIDTH} y={HEIGHT - (DANGER / top) * HEIGHT} height={(DANGER / top) * HEIGHT} className="danger" />
         <line x1="0" x2={WIDTH} y1={HEIGHT / 2} y2={HEIGHT / 2} className="grid" />
+        <path d={area(acc)} className="area" />
         <path d={path(real)} className="line real" />
         <path d={path(acc)} className="line acc" />
       </svg>
@@ -49,7 +56,7 @@ export function Graph({ tracks, time, refLabel, onSeek }: Props) {
   return (
     <div className="graph">
       <p className="legend">
-        앞차와의 거리 <span className="key real" /> 실제 <span className="key acc" /> ACC
+        앞차와의 거리 <span className="key real" /> 실제 <span className="key acc" /> ACC <span className="key danger" /> 5m 이하
       </p>
       <div
         className="plot"
