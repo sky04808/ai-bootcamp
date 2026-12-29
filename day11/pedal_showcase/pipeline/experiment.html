@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>시간 비교 실험</title>
+<style>
+  :root { color-scheme: dark; --bg: #0a1013; --panel: #111a1f; --line: #24323a; --text: #e4edf0; --muted: #93a5ae; --accent: #2dd4bf }
+  * { box-sizing: border-box }
+  [hidden] { display: none !important }
+  body { margin: 0 auto; max-width: 1280px; padding: 16px 20px; background: var(--bg); color: var(--text); font: 15px/1.5 'Malgun Gothic', system-ui, sans-serif; word-break: keep-all }
+  h1 { font-size: 20px; margin: 0 0 8px } h2 { font-size: 15px; margin: 0 0 8px } p { margin: 0 0 10px }
+  button, input { padding: 7px 12px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--text); font: inherit }
+  button { cursor: pointer } button:hover { border-color: var(--muted) } button:disabled { opacity: .4; cursor: default }
+  button[aria-pressed=true] { border-color: var(--accent); color: var(--accent) }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+  .main { background: var(--accent); color: #04201c; font-weight: 700 }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 }
+  .task { padding: 10px 14px; border: 1px solid var(--line); background: var(--panel) }
+  .work { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px }
+  video { display: block; width: 100%; max-height: 62vh; background: #000 }
+  #bar { width: 100%; margin: 10px 0 0; accent-color: var(--accent) }
+  ul { list-style: none; margin: 0 0 16px; padding: 0; overflow: auto }
+  #events { max-height: 54vh } #marks { max-height: 26vh }
+  li { display: flex; gap: 6px; margin-bottom: 6px } li button:first-child { flex: 1; text-align: left }
+  small { color: var(--muted) } .num { font-variant-numeric: tabular-nums } #left { margin-left: auto; font-size: 18px }
+</style>
+</head>
+<body>
+<section id="start">
+  <h1>시간 비교 실험</h1>
+  <p class="task">앞차와 위험하게 가까워지거나, 차가 끼어들거나, 급하게 감속한 순간을 <b>모두</b> 찾아 시각을 적어 주세요.</p>
+  <p>10분 영상 두 개를 서로 다른 방법으로 봅니다. 한 번에 최대 10분이고, 다 찾았다고 생각하면 먼저 끝내도 됩니다.</p>
+  <h2>참가자 번호</h2>
+  <div class="row" id="people"></div>
+</section>
+
+<section id="ready" hidden>
+  <h1 id="readyTitle"></h1>
+  <p id="readyText"></p>
+  <p><small>스페이스: 재생/일시정지 · ← →: 5초 이동 · Enter: 이 순간 적기</small></p>
+  <button class="main" id="go">시작 (시간 재기)</button>
+</section>
+
+<section id="work" hidden>
+  <div class="row"><b id="title"></b><span class="num" id="left"></span><button id="finish">다 찾았어요</button></div>
+  <div class="work">
+    <div>
+      <video id="video" preload="auto" playsinline muted></video>
+      <input id="bar" type="range" min="0" step="0.1" aria-label="영상 위치">
+      <div class="row">
+        <button id="play">재생</button><button data-move="-10">10초 뒤로</button><button data-move="10">10초 앞으로</button>
+        <button data-rate="1">1x</button><button data-rate="2">2x</button><button data-rate="4">4x</button><button data-rate="8">8x</button>
+        <span class="num" id="clock"></span>
+        <button class="main" id="mark">이 순간 적기</button>
+      </div>
+      <p id="error" role="alert"></p>
+    </div>
+    <aside>
+      <div id="found"><h2>되감기가 찾은 순간</h2><ul id="events"></ul></div>
+      <h2>내가 적은 순간</h2><ul id="marks"></ul>
+    </aside>
+  </div>
+</section>
+
+<section id="after" hidden>
+  <h1 id="afterTitle"></h1>
+  <p><label>한마디 (이름은 적지 마세요)<br><input id="comment" size="50" maxlength="200"></label></p>
+  <button class="main" id="next"></button>
+</section>
+
+<section id="end" hidden>
+  <h1>끝났습니다. 고맙습니다!</h1>
+  <p>기록 파일을 저장한 뒤 진행자에게 알려 주세요.</p>
+  <div class="row"><button class="main" id="save">기록 저장 (CSV)</button><button id="again">다음 참가자</button></div>
+</section>
+
+<script src="events.js"></script>
+<script>
+const $ = (id) => document.getElementById(id)
+const LIMIT = 600          // 한 번에 최대 10분
+const LEAD = 3             // 목록을 누르면 3초 앞부터 보여 준다
+// 기획서 17장 표: 같은 영상을 두 번 보지 않고, 방법과 영상의 순서를 고르게 섞는다
+const ORDER = {
+  1: [['영상만', 'A'], ['되감기', 'B']],
+  2: [['되감기', 'B'], ['영상만', 'A']],
+  3: [['영상만', 'B'], ['되감기', 'A']],
+  4: [['되감기', 'A'], ['영상만', 'B']],
+}
+const video = $('video')
+let person = 0, turn = 0, marks = [], startedAt = 0, timer = 0, records = [], last = null
+
+const show = (id) => { for (const s of document.querySelectorAll('section')) s.hidden = s.id !== id }
+const format = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
+
+for (const n of [1, 2, 3, 4]) {
+  const button = document.createElement('button')
+  button.textContent = `${n}번`
+  button.onclick = () => { person = n; turn = 0; records = []; ready() }
+  $('people').append(button)
+}
+
+function ready() {
+  const [method, name] = ORDER[person][turn]
+  $('readyTitle').textContent = `${turn + 1}번째: ${method === '영상만' ? '영상만 보고 찾기' : '되감기 목록으로 찾기'}`
+  $('readyText').textContent = method === '영상만'
+    ? '빨리 감기와 건너뛰기를 마음껏 써도 됩니다.'
+    : '되감기가 찾은 순간이 목록으로 나옵니다. 누르면 3초 앞부터 재생됩니다. 틀린 것도 있을 수 있으니 직접 보고 맞는 것만 적어 주세요. 목록에 없는 순간을 적어도 됩니다.'
+  $('error').textContent = ''
+  video.src = `${name}.mp4`
+  show('ready')
+  $('go').focus()
+}
+
+$('go').onclick = () => {
+  const [method, name] = ORDER[person][turn]
+  marks = []
+  $('title').textContent = `영상 ${name} · ${method}`
+  $('found').hidden = method === '영상만'
+  $('events').replaceChildren(...(method === '영상만' ? [] : EVENTS[name].map((event) => {
+    const item = document.createElement('li'), button = document.createElement('button')
+    button.textContent = `${format(event.t)} ${event.label}` + (event.thw === null ? '' : ` · 차간 ${event.thw.toFixed(2)}초`)
+    button.onclick = () => { seek(event.t - LEAD); video.play() }
+    item.append(button)
+    return item
+  })))
+  drawMarks()
+  setRate(1)
+  show('work')
+  startedAt = performance.now()
+  timer = setInterval(tick, 200)
+  tick()
+  video.play()
+}
+
+function tick() {
+  const used = (performance.now() - startedAt) / 1000
+  $('left').textContent = `남은 시간 ${format(Math.max(0, Math.ceil(LIMIT - used)))}`
+  if (used >= LIMIT) finish(false)
+}
+
+function finish(done) {
+  clearInterval(timer)
+  video.pause()
+  const [method, name] = ORDER[person][turn]
+  last = {
+    '참가자': person, '방법': method, '영상': name,
+    '걸린 시간(초)': Math.min(LIMIT, Math.round((performance.now() - startedAt) / 1000)),
+    '끝냄': done ? '예' : '10분 안에 못 끝냄',
+    '적은 시각(초)': marks.map((t) => t.toFixed(1)).join(' '),
+  }
+  $('afterTitle').textContent = done ? '수고하셨습니다.' : '10분이 지났습니다.'
+  $('comment').value = ''
+  $('next').textContent = turn === 0 ? '두 번째로 넘어가기' : '마치기'
+  show('after')
+}
+
+$('finish').onclick = () => finish(true)
+$('next').onclick = () => {
+  records.push({ ...last, '한마디': $('comment').value.trim() })
+  if (turn === 0) { turn = 1; ready() } else show('end')
+}
+
+$('save').onclick = () => {
+  const cell = (value) => `"${String(value).replaceAll('"', '""')}"`
+  const lines = [Object.keys(records[0]), ...records.map((r) => Object.values(r))].map((r) => r.map(cell).join(','))
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n') + '\r\n'], { type: 'text/csv' }))
+  link.download = `기록-참가자${person}.csv`
+  link.click()
+  $('save').textContent = '저장했습니다 (다시 저장)'
+}
+$('again').onclick = () => {
+  if ($('save').textContent.startsWith('기록') && !confirm('기록을 저장하지 않았습니다. 그래도 넘어갈까요?')) return
+  $('save').textContent = '기록 저장 (CSV)'
+  show('start')
+}
+addEventListener('beforeunload', (e) => { if (!$('work').hidden || !$('after').hidden) e.preventDefault() })
+
+// 영상 조작은 두 방법이 똑같다
+const seek = (t) => { video.currentTime = Math.min(Math.max(0, t), video.duration || 0) }
+const toggle = () => (video.paused ? video.play() : video.pause())
+function setRate(rate) {
+  video.defaultPlaybackRate = video.playbackRate = rate
+  for (const b of document.querySelectorAll('[data-rate]')) b.setAttribute('aria-pressed', Number(b.dataset.rate) === rate)
+}
+function drawMarks() {
+  $('marks').replaceChildren(...marks.map((t) => {
+    const item = document.createElement('li'), go = document.createElement('button'), remove = document.createElement('button')
+    go.textContent = format(t)
+    go.onclick = () => seek(t)
+    remove.textContent = '지우기'
+    remove.onclick = () => { marks = marks.filter((m) => m !== t); drawMarks() }
+    item.append(go, remove)
+    return item
+  }))
+}
+function mark() {
+  if (!marks.includes(video.currentTime)) marks = [...marks, video.currentTime].sort((a, b) => a - b)
+  drawMarks()
+}
+const draw = () => { $('bar').value = video.currentTime; $('clock').textContent = `${format(video.currentTime)} / ${format(video.duration || 0)}` }
+
+video.onloadedmetadata = () => { $('bar').max = video.duration; draw() }
+video.ontimeupdate = draw
+video.onplay = () => { $('play').textContent = '일시정지' }
+video.onpause = () => { $('play').textContent = '재생' }
+video.onerror = () => { $('error').textContent = '영상을 열지 못했습니다. A.mp4와 B.mp4가 이 파일과 같은 폴더에 있는지 확인하세요.' }
+$('bar').oninput = () => seek(Number($('bar').value))
+$('play').onclick = toggle
+$('mark').onclick = mark
+for (const b of document.querySelectorAll('[data-move]')) b.onclick = () => seek(video.currentTime + Number(b.dataset.move))
+for (const b of document.querySelectorAll('[data-rate]')) b.onclick = () => setRate(Number(b.dataset.rate))
+addEventListener('keydown', (e) => {
+  if ($('work').hidden) return
+  const action = { ' ': toggle, Enter: mark, ArrowLeft: () => seek(video.currentTime - 5), ArrowRight: () => seek(video.currentTime + 5) }[e.key]
+  if (!action) return
+  e.preventDefault()
+  if (!e.repeat || e.key.startsWith('Arrow')) action()
+})
+</script>
+</body>
+</html>
