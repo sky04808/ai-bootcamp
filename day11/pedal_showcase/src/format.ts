@@ -34,7 +34,7 @@ export function sourceText({ source }: Pick<SceneSummary, 'source'>, eventTime: 
   return `${date} ${hour}:${minute} 주행의 ${Math.floor(total / 60)}분\u00a0${total % 60}초`
 }
 
-// 위험 순간의 한 줄 설명
+// 위험 신호가 나온 순간의 한 줄 설명
 export function eventText(scene: Scene): string {
   const frame = scene.frames[Math.round(scene.eventTime * 10)]
   const parts = [kindNames(scene).join('·')]

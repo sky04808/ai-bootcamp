@@ -21,6 +21,7 @@ from clean import STEP, load_segment
 from clip import AFTER, BEFORE, cut_clip
 
 MIN_SPEED = 30 / 3.6                       # 이보다 느리면 찾지 않는다(m/s)
+BRAKE_SPEED = 10 / 3.6                     # 급감속만 이 속도까지 찾는다. 세게 밟으면 금방 느려지기 때문이다
 MAX_STEER = 10                             # 이보다 핸들을 꺾었으면 찾지 않는다(도)
 BRAKE_ACCEL, BRAKE_TIME = -3.0, 0.3        # 급감속
 CLOSE_THW, CLOSE_TIME = 1.0, 1.0           # 앞차 근접
@@ -79,8 +80,9 @@ def find_cutins(segment, valid):
 
 def detect(segment):
     """장면 목록. 한 장면은 {"index": 위험 순간 번호, "types": {종류: 그 종류의 순간 번호}}"""
-    valid = (segment.speed >= MIN_SPEED) & (np.abs(segment.steer) <= MAX_STEER)
-    brake = valid & (segment.accel <= BRAKE_ACCEL)
+    straight = np.abs(segment.steer) <= MAX_STEER
+    valid = straight & (segment.speed >= MIN_SPEED)
+    brake = straight & (segment.speed >= BRAKE_SPEED) & (segment.accel <= BRAKE_ACCEL)
     close = valid & (segment.thw < CLOSE_THW)
     found = {
         "cutin": find_cutins(segment, valid),
@@ -101,9 +103,16 @@ def detect(segment):
     return sorted(scenes, key=lambda scene: scene["index"])
 
 
-def can_clip(segment, index):
-    """앞 8초와 뒤 7초의 값이 모두 있어야 15초를 자를 수 있다."""
-    return index >= round(BEFORE / STEP) and index + round(AFTER / STEP) < len(segment.t)
+def clip_start(segment, index, types):
+    """15초 장면이 시작하는 번호. 앞 8초와 뒤 7초가 모자라 자를 수 없으면 None.
+
+    급감속은 앞이 모자라도 구간의 처음부터 자른다. 멈추는 과정이 순간 뒤에도 보이기 때문이다.
+    """
+    start = index - round(BEFORE / STEP)
+    if start < 0 and list(types) == ["brake"]:
+        start = 0
+    end = max(index + round(AFTER / STEP), start + round((BEFORE + AFTER) / STEP))
+    return start if start >= 0 and end < len(segment.t) else None
 
 
 def analyze(folder):
@@ -115,11 +124,12 @@ def analyze(folder):
     rows = []
     for scene in detect(segment):
         time = round(float(segment.t[scene["index"]]), 1)
+        start = clip_start(segment, scene["index"], scene["types"])
         rows.append({
             "folder": folder,
             "time": time,
             "types": scene["types"],
-            "clip": can_clip(segment, scene["index"]),
+            "start": None if start is None else round(start * STEP, 1),
             "values": {
                 kind: {
                     "speed": segment.speed[i], "accel": segment.accel[i],
@@ -155,7 +165,7 @@ def to_row(scene, kind):
         "감속도(m/s2)": number(value["accel"], 2),
         "앞차 거리(m)": number(value["gap"], 1),
         "차간 시간(초)": number(value["thw"], 2),
-        "자르기": "가능" if scene["clip"] else "자르기 불가",
+        "자르기": "자르기 불가" if scene["start"] is None else "가능",
     }
 
 
@@ -232,11 +242,11 @@ def main():
     rows, clips = [], {}
     for kind, name in NAMES.items():
         same = [scene for scene in scenes if kind in scene["types"]]
-        usable = sorted((s for s in same if s["clip"]), key=lambda s: severity(s, kind))
+        usable = sorted((s for s in same if s["start"] is not None), key=lambda s: severity(s, kind))
         print(f"{name}: {len(same)}개 (자를 수 있는 것 {len(usable)}개)")
         for rank, scene in enumerate(usable[:TOP], 1):
             # 이름표가 둘인 장면은 영상 하나를 같이 쓴다
-            video = clips.setdefault((scene["folder"], scene["time"]), f"{kind}-{rank:02d}.mp4")
+            video = clips.setdefault((scene["folder"], scene["start"]), f"{kind}-{rank:02d}.mp4")
             rows.append({"번호": f"{kind}-{rank:02d}", **to_row(scene, kind), "영상": video})
     # 다시 돌려도 사람이 적은 판정은 지우지 않는다
     rows = keep_judgments(rows, old_rows)
@@ -247,8 +257,8 @@ def main():
 
     if args.clips:
         def cut(item):
-            (folder, time), video = item
-            cut_clip(folder / "video.hevc", ROOT / "raw/review" / video, time)
+            (folder, start), video = item
+            cut_clip(folder / "video.hevc", ROOT / "raw/review" / video, start)
 
         with ThreadPoolExecutor(4) as pool:
             list(pool.map(cut, clips.items()))

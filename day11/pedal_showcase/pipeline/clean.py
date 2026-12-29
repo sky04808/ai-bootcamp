@@ -180,6 +180,11 @@ def find_lead(cars, size):
     return np.where(found, nearest, -1), np.where(found, gap, np.nan)
 
 
+def time_gap(gap, speed):
+    """차간 시간. 거의 멈춰 있으면 의미 없이 커지므로 비워 둔다."""
+    return np.where(speed > 1.0, gap / np.maximum(speed, 1.0), np.nan)
+
+
 def load_segment(folder):
     folder = Path(folder)
     can = folder / "processed_log" / "CAN"
@@ -199,9 +204,7 @@ def load_segment(folder):
     t, radar = sensor("radar")
     cars = clean_radar(t, radar, grid, speed)
     lead, gap = find_lead(cars, count)
-    # 거의 멈춰 있으면 차간 시간이 의미 없이 커지므로 비워 둔다
-    thw = np.where(speed > 1.0, gap / np.maximum(speed, 1.0), np.nan)
-    return Segment(grid, speed, acceleration(speed), steer, cars, lead, gap, thw)
+    return Segment(grid, speed, acceleration(speed), steer, cars, lead, gap, time_gap(gap, speed))
 
 
 def main(folder):

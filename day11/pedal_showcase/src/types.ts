@@ -29,11 +29,12 @@ export type Scene = {
   headline: { label: string; value: number; unit: string }
   focusId: string | null
   source: { chunk: 1 | 2; route: string; segment: number; startSec: number }
+  note: string | null // 이 장면에서만 알려야 할 한계
   frames: Frame[]
 }
 
 // index.json: 목록에 필요한 값만 담는다
-export type SceneSummary = Pick<Scene, 'id' | 'types' | 'title' | 'headline' | 'source'>
+export type SceneSummary = Pick<Scene, 'id' | 'types' | 'title' | 'eventTime' | 'headline' | 'source'>
 
 export type SceneIndex = {
   summary: { minutes: number; events: number }
