@@ -11,6 +11,7 @@ export function usePlayback(duration: number) {
   const [loading, setLoading] = useState(true)
   const rateRef = useRef(1)
   const failedRef = useRef(false)
+  const startedRef = useRef(false)
 
   const getTime = useCallback(() => {
     if (!failedRef.current) return videoRef.current?.currentTime ?? 0
@@ -58,10 +59,12 @@ export function usePlayback(duration: number) {
 
   const onVideoError = useCallback(() => {
     if (failedRef.current) return
-    const time = videoRef.current?.currentTime ?? 0
+    const video = videoRef.current
+    // 사용자가 멈춰 둔 상태면 멈춘 채로 둔다. 아직 시작하지 못했으면 자동 재생을 이어받는다
+    const paused = startedRef.current && (video?.paused ?? false)
     failedRef.current = true
     setFailed(true)
-    setBackup(time, true)
+    setBackup(video?.currentTime ?? 0, !paused)
   }, [setBackup])
 
   // 자체 시계는 끝에 닿으면 스스로 멈춰야 한다
@@ -75,7 +78,10 @@ export function usePlayback(duration: number) {
 
   const videoProps = {
     ref: videoRef,
-    onPlay: () => setPlaying(true),
+    onPlay: () => {
+      startedRef.current = true
+      setPlaying(true)
+    },
     onPause: () => setPlaying(false),
     onCanPlay: () => setLoading(false),
     onWaiting: () => setLoading(true),

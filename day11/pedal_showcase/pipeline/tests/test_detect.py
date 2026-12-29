@@ -1,9 +1,13 @@
 """만든 값으로 검출 규칙을 하나씩 확인한다."""
 
+import csv
+from pathlib import Path
+
 import numpy as np
+import pytest
 
 from clean import Car, Segment, acceleration, find_lead
-from detect import can_clip, detect, keep_judgments
+from detect import can_clip, detect, keep_judgments, save_csv
 
 N = 600
 
@@ -85,6 +89,39 @@ def test_후보에서_밀려난_판정도_남긴다():
     rows = keep_judgments([judged_row(21.0)], old)
     assert [(r["번호"], r["초"], r["판정"]) for r in rows] == [
         ("close-01", 21.0, ""), ("제외", "30.0", "틀림")]
+
+
+def test_사람이_추가한_열도_저장된다(tmp_path):
+    old = [{**judged_row("21", "맞음"), "내 의견": "좋음"}, {**judged_row("30.0", "틀림"), "내 의견": "글쎄"}]
+    path = tmp_path / "표.csv"
+    save_csv(path, keep_judgments([{k: v for k, v in judged_row(21.0).items() if k not in ("판정", "메모")}], old))
+    with open(path, encoding="utf-8-sig", newline="") as file:
+        rows = list(csv.DictReader(file))
+    assert [(r["번호"], r["판정"], r["내 의견"]) for r in rows] == [
+        ("close-01", "맞음", "좋음"), ("제외", "틀림", "글쎄")]
+    assert [p.name for p in tmp_path.iterdir()] == ["표.csv"]
+
+
+def test_판정이_없어도_추가한_열은_남는다():
+    new = {k: v for k, v in judged_row(21.0).items() if k not in ("판정", "메모")}
+    old = [{**judged_row("21"), "내 의견": "중요"}, {**judged_row("30.0"), "내 의견": ""}]
+    rows = keep_judgments([new], old)
+    assert [(r["초"], r["내 의견"], r["판정"]) for r in rows] == [(21.0, "중요", "")]
+
+
+def test_파일이_열려_있으면_안내하고_원본을_지킨다(tmp_path, monkeypatch):
+    path = tmp_path / "표.csv"
+    save_csv(path, [judged_row(1.0)])
+    before = path.read_bytes()
+
+    def locked(self, target):
+        raise PermissionError
+
+    monkeypatch.setattr(Path, "replace", locked)
+    with pytest.raises(SystemExit, match="Excel을 닫고"):
+        save_csv(path, [judged_row(2.0)])
+    assert path.read_bytes() == before
+    assert [p.name for p in tmp_path.iterdir()] == ["표.csv"]
 
 
 def test_끼어들기는_양쪽_모두_찾는다():
