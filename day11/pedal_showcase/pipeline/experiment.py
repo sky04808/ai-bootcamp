@@ -52,7 +52,8 @@ def find_events(rows, route, first, frame_times):
             continue
         events[key] = {
             "t": video_time(frame_times, index, float(row["초"])),
-            "label": row["이름표"].replace("+", "·"),
+            # 사이트와 같은 이름을 쓴다(src/format.ts)
+            "label": row["이름표"].replace("근접", "짧은 차간").replace("+", "·"),
             "gap": float(row["앞차 거리(m)"]) if row["앞차 거리(m)"] else None,
             "thw": thw,
         }

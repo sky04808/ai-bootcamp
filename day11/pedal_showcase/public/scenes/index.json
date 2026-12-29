@@ -159,7 +159,7 @@
       "types": [
         "close"
       ],
-      "title": "앞차를 가깝게 따라감",
+      "title": "앞차를 0.6초 간격으로 따라감",
       "headline": {
         "label": "차간 시간",
         "value": 0.6,

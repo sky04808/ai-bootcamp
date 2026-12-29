@@ -5,7 +5,7 @@ import type { Scene, SceneKind, SceneSummary } from './types.ts'
 export const KIND_NAMES: Record<SceneKind, string> = {
   cutin: '끼어들기',
   brake: '급감속',
-  close: '근접',
+  close: '짧은 차간', // 표와 기획서의 '근접'. 거리가 아니라 시간이 짧다는 뜻이 보이게 한다
 }
 
 // 값이 없으면 0이 아니라 —로 쓴다

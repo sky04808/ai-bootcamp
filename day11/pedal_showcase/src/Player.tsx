@@ -10,7 +10,7 @@ import { usePlayback } from './usePlayback.ts'
 const Scene3D = lazy(() => import('./Scene3D.tsx').then((module) => ({ default: module.Scene3D })))
 
 const RATES = [0.25, 0.5, 1]
-const CLOSE_THW = 1 // 이보다 짧으면 근접으로 본다(초)
+const CLOSE_THW = 1 // 이보다 짧으면 짧은 차간(근접)으로 본다(초)
 const HARD_BRAKE = -3 // 이보다 세면 급감속으로 본다(m/s²)
 
 type NumberProps = { name: string; value: string; unit: string; help: string; danger?: boolean }
@@ -138,7 +138,7 @@ export function Player({ scene }: { scene: Scene }) {
           name="차간 시간"
           value={show(now.thw, 2)}
           unit="초"
-          help="앞차가 지나간 자리에 내 차가 도착하는 데 걸리는 시간"
+          help="앞차가 지나간 자리에 내 차가 도착하는 데 걸리는 시간. 멀어 보여도 빠르게 달리면 짧아진다"
           danger={now.thw !== null && now.thw < CLOSE_THW}
         />
         <NumberBox
