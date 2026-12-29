@@ -1,4 +1,4 @@
-"""100-Car 기록에서 상황 6개를 뽑아 public/scenarios.json을 만든다. (기획서 13장)
+"""100-Car 기록에서 상황 7개를 뽑아 public/scenarios.json을 만든다. (기획서 13장)
 
 실행: python pipeline/build.py
 원본: raw/100car/crash.txt      (HundredCar_Crash_Public_Compiled.txt)
@@ -41,6 +41,12 @@ SCENARIOS = [
         "id": "8657", "kind": "crash", "file": "crash.txt", "target": 7, "sync": (36, 169),
         "title": "아래를 보다가 추돌",
         "story": "운전자가 아래를 내려다보는 사이 앞차가 차로에서 멈췄고, 앞차를 들이받았습니다.",
+    },
+    {
+        "id": "8678", "kind": "crash", "file": "crash.txt", "target": 66, "sync": (10824, 10873),
+        "title": "옆을 살피다가 추돌",
+        "story": "양보 표지에서 우회전하려고 왼쪽에서 오는 차를 살피는 사이 앞차가 멈췄고, 그대로 앞차를 들이받았습니다.",
+        "note": "레이더가 앞차를 충돌 5초 전부터 잡아서 기록이 짧습니다. 그보다 앞은 볼 수 없습니다.",
     },
     {
         "id": "8900", "kind": "near", "file": "nearcrash.txt", "target": 18, "sync": (21532, 21666),

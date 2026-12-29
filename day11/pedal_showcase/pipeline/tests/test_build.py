@@ -16,6 +16,7 @@ EXPECTED = {
     "8676": ("crash", 156, 15.5, None, 4, None),
     "8475": ("crash", 165, 16.4, None, 82, None),
     "8657": ("crash", 134, 13.3, None, 19, None),
+    "8678": ("crash", 50, 4.9, None, 16, None),
     "8900": ("near", 135, 11.4, 1.7, 52, 1.9),
     "8991": ("near", 120, 9.6, 1.4, 63, 5.2),
     "8452": ("near", 162, 15.0, 4.5, 90, 2.7),
@@ -27,7 +28,7 @@ def scenarios():
     return {s["id"]: s for s in json.loads(PATH.read_text(encoding="utf-8"))}
 
 
-def test_상황은_6개이고_순서가_기획서와_같다(scenarios):
+def test_상황은_7개이고_순서가_기획서와_같다(scenarios):
     assert list(scenarios) == list(EXPECTED)
 
 
@@ -60,8 +61,8 @@ def test_속도_추정은_8475뿐이다(scenarios):
     assert [n for n, s in scenarios.items() if s["speedEstimated"]] == ["8475"]
 
 
-def test_안내_문구는_8452에만_있다(scenarios):
-    assert [n for n, s in scenarios.items() if s["note"]] == ["8452"]
+def test_안내_문구는_8678과_8452에만_있다(scenarios):
+    assert [n for n, s in scenarios.items() if s["note"]] == ["8678", "8452"]
 
 
 def test_충돌_기록은_거의_닿은_채로_끝난다(scenarios):
