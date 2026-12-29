@@ -22,7 +22,7 @@ def test_영상_안의_장면만_한_번씩_나온다():
     rows = [row(4, "59.0", "0.5"), row(5, "1.0", "0.7", "끼어들기+근접"), row(5, "1.0", "0.6", "끼어들기+근접"),
             row(14, "59.0", ""), row(15, "0.0", "0.5"), row(5, "2.0", "0.5", route="다른")]
     events = find_events(rows, "주행", 5, times)
-    assert [(e["t"], e["label"], e["thw"]) for e in events] == [(1.0, "끼어들기·근접", 0.6), (599.0, "근접", None)]
+    assert [(e["t"], e["label"], e["thw"]) for e in events] == [(1.0, "끼어들기·짧은 차간", 0.6), (599.0, "짧은 차간", None)]
 
 
 def test_채점():

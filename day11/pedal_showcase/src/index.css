@@ -119,6 +119,7 @@ main {
 }
 
 .filters {
+  flex-wrap: wrap;
   display: flex;
   gap: 6px;
   padding: 12px;
