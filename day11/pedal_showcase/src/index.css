@@ -8,6 +8,7 @@
   --accent: #2dd4bf;
   --me: #3b82f6;
   --lead: #ef4444;
+  --other: #8b98a5;
 }
 
 * {
@@ -75,28 +76,81 @@ footer {
   font-size: 13px;
 }
 
+button:disabled {
+  color: var(--muted);
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+input[type='range'] {
+  accent-color: var(--accent);
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.tabs button {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+}
+
+.tabs button[aria-current='true'] {
+  border-color: var(--accent);
+  background: #12292b;
+}
+
+.kind {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.kind.crash,
+.crash {
+  color: #ff7b72;
+}
+
 .player {
   display: grid;
-  gap: 12px;
+  gap: 10px;
+}
+
+.head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
 }
 
 .views,
-.controls {
+.controls,
+.group {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.controls input {
-  flex: 1;
-  accent-color: var(--accent);
+.group {
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.clock {
+.controls > input {
+  flex: 1;
+  min-width: 0;
+}
+
+.clock,
+.numbers {
   font-variant-numeric: tabular-nums;
 }
 
-.screens {
+.screens,
+.panels {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
@@ -113,14 +167,17 @@ footer {
 }
 
 .canvas {
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 2.4 / 1;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 4px;
 }
 
-.numbers {
-  font-variant-numeric: tabular-nums;
+.canvas-message {
+  display: grid;
+  place-content: center;
+  height: 100%;
+  color: var(--muted);
 }
 
 .numbers strong {
@@ -128,10 +185,187 @@ footer {
 }
 
 .crash {
-  color: #ff7b72;
   font-weight: 700;
 }
 
-.muted {
+.on {
+  color: var(--accent);
+}
+
+.muted,
+.hint {
   color: var(--muted);
+}
+
+.hint {
+  font-size: 13px;
+}
+
+/* 거리 그래프 */
+.graph {
+  display: grid;
+  gap: 4px;
+}
+
+.legend {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.key {
+  display: inline-block;
+  width: 18px;
+  height: 3px;
+  margin: 0 4px 3px 10px;
+  vertical-align: middle;
+}
+
+.key.real {
+  background: var(--other);
+}
+
+.key.acc {
+  background: var(--me);
+}
+
+.plot {
+  position: relative;
+  height: 96px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+  cursor: pointer;
+}
+
+.plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.grid {
+  stroke: var(--line);
+  vector-effect: non-scaling-stroke;
+}
+
+.line {
+  fill: none;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.line.real {
+  stroke: var(--other);
+}
+
+.line.acc {
+  stroke: var(--me);
+}
+
+.axis {
+  position: absolute;
+  left: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.axis.top {
+  top: 2px;
+}
+
+.axis.middle {
+  top: calc(50% - 8px);
+}
+
+.axis.bottom {
+  bottom: 2px;
+}
+
+.mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed var(--muted);
+  pointer-events: none;
+}
+
+.mark em {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.mark.takeover {
+  border-color: var(--accent);
+}
+
+.mark.takeover em {
+  top: 16px;
+  color: var(--accent);
+}
+
+.mark.now {
+  border-left: 2px solid var(--text);
+}
+
+/* 설정과 결과 */
+.panel {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.setting > span {
+  flex: none;
+  width: 96px;
+}
+
+.setting input {
+  flex: 1;
+  max-width: 280px;
+}
+
+.result {
+  display: flex;
+  gap: 32px;
+  margin: 0;
+}
+
+.result dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.result dd {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 860px) {
+  .screens,
+  .panels {
+    grid-template-columns: 1fr;
+  }
+
+  .head {
+    display: grid;
+  }
 }

@@ -62,7 +62,7 @@ export function simulate(scenario: Scenario, settings: Settings): SimResult {
   let minGap = gap
   let maxDecel = 0
 
-  for (let i = start; i < frames.length + EXTRA_STEPS; i++) {
+  for (let i = start; i < last + EXTRA_STEPS; i++) {
     // 앞차는 기록대로 움직이고, 기록이 끝나면 마지막 속도를 유지한다
     const leadSpeed = frames[Math.min(i, last)].lead
     const wanted = settings.controller({ gap, speed, leadSpeed, targetGap: settings.targetGap })
@@ -74,7 +74,7 @@ export function simulate(scenario: Scenario, settings: Settings): SimResult {
     speed = nextSpeed
     maxDecel = Math.min(maxDecel, accel)
 
-    const t = Math.round((i + 1) * 10) / 10
+    const t = (i + 1) / 10
     if (gap <= 0) {
       steps.push({ t, gap: 0, speed, accel })
       return { takeoverIndex: start, steps, collided: true, collisionSpeed: speed, minGap: 0, maxDecel }

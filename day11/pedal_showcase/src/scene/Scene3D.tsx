@@ -76,14 +76,14 @@ function World({ tracks, side, view, getTime }: Props) {
 
     const myCenter = car.x - CAR_LENGTH / 2
     me.current?.position.set(myCenter, 0, 0)
-    lead.current?.position.set(now.leadX + CAR_LENGTH / 2, 0, 0)
+    lead.current?.position.set(car.leadX + CAR_LENGTH / 2, 0, 0)
     if (myLights.current) myLights.current.emissiveIntensity = car.braking ? 2.5 : 0
-    if (leadLights.current) leadLights.current.emissiveIntensity = now.leadBraking ? 2.5 : 0
+    if (leadLights.current) leadLights.current.emissiveIntensity = car.leadBraking ? 2.5 : 0
 
     // 두 화면이 같은 자리를 같은 크기로 보도록, 더 먼 쪽의 거리에 맞춘다
     const span = Math.min(70, Math.max(6, now.real.gap, now.acc.gap))
     const width = span + CAR_LENGTH * 2 + 6
-    const center = now.leadX + CAR_LENGTH - (span + CAR_LENGTH * 2) / 2
+    const center = car.leadX + CAR_LENGTH - (span + CAR_LENGTH * 2) / 2
     const lens = camera as PerspectiveCamera
     const halfWidth = Math.tan((lens.fov * Math.PI) / 360) * (size.width / size.height)
     const distance = width / (2 * halfWidth)
@@ -110,7 +110,7 @@ function World({ tracks, side, view, getTime }: Props) {
     const data = gl.domElement.dataset
     data.time = time.toFixed(3)
     data.me = car.x.toFixed(3)
-    data.lead = now.leadX.toFixed(3)
+    data.lead = car.leadX.toFixed(3)
   })
 
   return (

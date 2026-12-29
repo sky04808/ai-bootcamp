@@ -2,44 +2,68 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { basicAcc } from '../src/sim/acc.ts'
-import { canTakeOver, simulate, TAKEOVERS } from '../src/sim/simulate.ts'
-import { buildTracks } from '../src/sim/tracks.ts'
+import { canTakeOver, simulate, STEP, TAKEOVERS, type SimResult } from '../src/sim/simulate.ts'
+import { buildTracks, type Tracks } from '../src/sim/tracks.ts'
 import type { Scenario } from '../src/sim/types.ts'
 
 const scenarios: Scenario[] = JSON.parse(
   readFileSync(new URL('../public/scenarios.json', import.meta.url), 'utf8'),
 )
+const find = (id: string) => scenarios.find((scenario) => scenario.id === id)!
 
-// 모든 상황과 고를 수 있는 모든 시점을 돌려 본다
-function eachCase(check: (scenario: Scenario, tracks: ReturnType<typeof buildTracks>) => void) {
+// 모든 상황을 고를 수 있는 모든 시점과 목표 간격 두 가지로 돌려 본다
+function eachCase(check: (scenario: Scenario, tracks: Tracks, result: SimResult) => void) {
   for (const scenario of scenarios) {
     for (const takeover of TAKEOVERS.filter((value) => canTakeOver(scenario, value))) {
-      const result = simulate(scenario, { targetGap: 1.5, takeover, controller: basicAcc })
-      check(scenario, buildTracks(scenario, result))
+      for (const targetGap of [1.0, 2.5]) {
+        const result = simulate(scenario, { targetGap, takeover, controller: basicAcc })
+        check(scenario, buildTracks(scenario, result), result)
+      }
     }
   }
 }
 
-test('넘겨받기 전까지 두 화면이 똑같이 움직인다', () => {
+test('넘겨받는 순간까지 두 화면이 똑같다', () => {
   eachCase((_, tracks) => {
-    for (let time = 0; time < tracks.takeoverTime - 0.1; time += 0.07) {
+    for (let time = 0; time <= tracks.takeoverTime; time += 0.05) {
       const { real, acc } = tracks.at(time)
-      assert.equal(acc.x, real.x)
-      assert.equal(acc.speed, real.speed)
-      assert.equal(acc.active, false)
+      const { active, collided, ...right } = acc
+      const { ended, ...left } = real
+      assert.deepEqual(right, left)
+      assert.equal(collided, false)
+      assert.equal(active, time >= tracks.takeoverTime)
+      assert.equal(ended, time >= tracks.recordEnd)
     }
   })
 })
 
-test('앞차는 뒤로 가지 않고, 내 차는 앞차를 넘어가지 않는다', () => {
-  eachCase((_, tracks) => {
-    let before = -Infinity
-    for (let time = 0; time <= tracks.duration; time += 0.07) {
+test('충돌하거나 기록이 끝나기 전까지 두 화면의 앞차가 같은 위치다', () => {
+  eachCase((_, tracks, result) => {
+    const until = Math.min(tracks.recordEnd, (result.steps.length - 1) * STEP)
+    for (let time = 0; time <= until; time += 0.05) {
+      const { real, acc } = tracks.at(time)
+      assert.equal(acc.leadX, real.leadX)
+    }
+  })
+})
+
+test('차는 뒤로 가지 않고, 값이 튀지 않는다', () => {
+  eachCase((scenario, tracks) => {
+    let before = tracks.at(0)
+    const front = { real: -Infinity, acc: -Infinity } // 지금까지 가장 앞으로 간 위치
+    for (let time = 0.05; time <= tracks.duration + 1; time += 0.05) {
       const now = tracks.at(time)
-      assert.ok(now.leadX >= before)
-      assert.ok(now.real.x <= now.leadX && now.acc.x <= now.leadX)
-      assert.ok([now.leadX, now.real.x, now.acc.x, now.real.speed, now.acc.speed].every(Number.isFinite))
-      before = now.leadX
+      for (const side of ['real', 'acc'] as const) {
+        const where = `${scenario.id} ${side} ${time.toFixed(2)}초`
+        assert.ok(Object.values(now[side]).every((value) => typeof value !== 'number' || Number.isFinite(value)), where)
+        // 8676은 거의 멈춘 구간에서 속도계와 레이더가 어긋나 0.22m까지 뒤로 밀린다. 그만큼만 봐준다
+        front[side] = Math.max(front[side], now[side].x)
+        assert.ok(now[side].x >= front[side] - 0.3, `${where}: 내 차가 뒤로 감`)
+        assert.ok(now[side].leadX >= before[side].leadX, `${where}: 앞차가 뒤로 감`)
+        assert.ok(now[side].x - before[side].x < 3, `${where}: 위치가 튐`)
+        assert.ok(now[side].gap >= 0, where)
+      }
+      before = now
     }
   })
 })
@@ -54,12 +78,44 @@ test('기록 구간에서는 왼쪽 화면이 기록과 같다', () => {
   })
 })
 
-test('충돌하면 닿은 채로 끝까지 있다', () => {
-  const scenario = scenarios.find((item) => item.id === '8676')!
+test('기록이 끝나면 왼쪽 화면은 그대로 멈춘다', () => {
+  eachCase((_, tracks) => {
+    const end = tracks.at(tracks.recordEnd).real
+    const later = tracks.at(tracks.duration).real
+    assert.equal(end.ended, true)
+    assert.deepEqual(later, end)
+  })
+})
+
+test('ACC가 충돌하면 오른쪽 화면은 닿은 채로 멈춘다', () => {
+  const scenario = find('8676')
   const result = simulate(scenario, { targetGap: 1.5, takeover: 0.5, controller: basicAcc })
   const tracks = buildTracks(scenario, result)
-  const end = tracks.at(tracks.duration)
-  assert.equal(end.acc.collided, true)
-  assert.equal(end.acc.gap, 0)
-  assert.equal(end.real.ended, true)
+  const hit = (result.steps.length - 1) * STEP
+  assert.equal(tracks.at(hit - 0.05).acc.collided, false)
+  const end = tracks.at(hit).acc
+  assert.equal(end.collided, true)
+  assert.equal(end.gap, 0)
+  assert.equal(end.speed, result.collisionSpeed)
+  assert.deepEqual(tracks.at(tracks.duration).acc, end)
+  assert.ok(tracks.duration >= hit)
+})
+
+test('재생은 기록의 끝과 가장 가까웠던 순간을 모두 담는다', () => {
+  eachCase((scenario, tracks, result) => {
+    assert.ok(tracks.duration >= tracks.recordEnd)
+    if (result.collided) return
+    let closest = Infinity
+    for (let time = tracks.takeoverTime; time <= tracks.duration; time += STEP) {
+      closest = Math.min(closest, tracks.at(time).acc.gap)
+    }
+    assert.ok(Math.abs(closest - result.minGap) < 1e-6, `${scenario.id}: ${closest} / ${result.minGap}`)
+  })
+})
+
+test('넘겨받는 순간의 브레이크등은 두 화면이 같다', () => {
+  eachCase((_, tracks) => {
+    const { real, acc } = tracks.at(tracks.takeoverTime)
+    assert.equal(acc.braking, real.braking)
+  })
 })

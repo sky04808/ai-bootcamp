@@ -12,6 +12,7 @@ export type Scenario = {
   kind: 'crash' | 'near'
   title: string
   story: string
+  note: string | null // 이 상황에서만 알려야 할 점
   speedEstimated: boolean
   refTime: number // 기준 순간(초). 충돌은 기록의 마지막, 뻔함은 가장 가까웠던 순간
   latestTakeover: number | null // 넘겨받기 한계(기준 순간의 몇 초 전)

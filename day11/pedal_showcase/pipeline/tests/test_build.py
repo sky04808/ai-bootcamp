@@ -60,6 +60,10 @@ def test_속도_추정은_8475뿐이다(scenarios):
     assert [n for n, s in scenarios.items() if s["speedEstimated"]] == ["8475"]
 
 
+def test_안내_문구는_8452에만_있다(scenarios):
+    assert [n for n, s in scenarios.items() if s["note"]] == ["8452"]
+
+
 def test_충돌_기록은_거의_닿은_채로_끝난다(scenarios):
     for number, s in scenarios.items():
         if s["kind"] == "crash":

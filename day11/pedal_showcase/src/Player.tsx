@@ -1,26 +1,44 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Scene3D } from './scene/Scene3D.tsx'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { ErrorBoundary } from './ErrorBoundary.tsx'
+import { Graph } from './Graph.tsx'
 import { VIEWS, type View } from './scene/views.ts'
 import { basicAcc, DEFAULT_TARGET_GAP } from './sim/acc.ts'
-import { simulate } from './sim/simulate.ts'
+import { accOutcome, crashText, kmh, realOutcome, takeoverName } from './sim/outcome.ts'
+import { canTakeOver, simulate, STEP, takeoverIndex, TAKEOVERS, type Takeover } from './sim/simulate.ts'
 import { buildTracks } from './sim/tracks.ts'
 import type { Scenario } from './sim/types.ts'
 import { useClock } from './useClock.ts'
 
+// 3D 부품은 커서 따로 받는다
+const Scene3D = lazy(() => import('./scene/Scene3D.tsx').then((module) => ({ default: module.Scene3D })))
+
 const RATES = [0.5, 1]
-const kmh = (speed: number) => (speed * 3.6).toFixed(0)
+const LEAD_IN = 2 // 넘겨받는 시점을 고르면 그 몇 초 전부터 다시 보여준다
+
+function Screen({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="canvas">
+      <ErrorBoundary fallback={<p className="canvas-message">3D를 표시하지 못했습니다. 숫자와 그래프는 그대로 볼 수 있습니다.</p>}>
+        <Suspense fallback={<p className="canvas-message">3D 불러오는 중</p>}>{children}</Suspense>
+      </ErrorBoundary>
+    </div>
+  )
+}
 
 export function Player({ scenario }: { scenario: Scenario }) {
-  const result = useMemo(
-    () => simulate(scenario, { targetGap: DEFAULT_TARGET_GAP, takeover: null, controller: basicAcc }),
-    [scenario],
-  )
-  const tracks = useMemo(() => buildTracks(scenario, result), [scenario, result])
-  const { getTime, seek, toggle, setRate, playing, rate } = useClock(tracks.duration)
+  const [targetGap, setTargetGap] = useState(DEFAULT_TARGET_GAP)
+  const [takeover, setTakeover] = useState<Takeover>(null)
   const [view, setView] = useState<View>('side')
   const [time, setTime] = useState(0)
 
-  // 숫자와 시간 막대도 3D와 같은 시계를 읽는다
+  const result = useMemo(
+    () => simulate(scenario, { targetGap, takeover, controller: basicAcc }),
+    [scenario, targetGap, takeover],
+  )
+  const tracks = useMemo(() => buildTracks(scenario, result), [scenario, result])
+  const { getTime, seek, play, toggle, setRate, playing, rate } = useClock(tracks.duration)
+
+  // 숫자와 그래프도 3D와 같은 시계를 읽는다
   useEffect(() => {
     let request = 0
     const update = () => {
@@ -31,48 +49,75 @@ export function Player({ scenario }: { scenario: Scenario }) {
     return () => cancelAnimationFrame(request)
   }, [getTime])
 
+  const moveTo = (next: number) => {
+    seek(next)
+    setTime(Math.min(tracks.duration, Math.max(0, next)))
+  }
+
+  // 넘겨받는 시점을 고르면 그 조금 앞에서부터 다시 재생한다
+  const chooseTakeover = (next: Takeover) => {
+    setTakeover(next)
+    moveTo(Math.max(0, takeoverIndex(scenario, next) * STEP - LEAD_IN))
+    play()
+  }
+
   const now = tracks.at(time)
   const crashed = scenario.kind === 'crash' && now.real.ended
+  const limit = scenario.latestTakeover
   return (
     <section className="player">
       <div className="head">
-        <h2>{scenario.title}</h2>
-        <p>{scenario.story}</p>
-      </div>
-
-      <div className="views" role="group" aria-label="3D 시점">
-        {(Object.keys(VIEWS) as View[]).map((key) => (
-          <button type="button" key={key} aria-pressed={view === key} onClick={() => setView(key)}>
-            {VIEWS[key]}
-          </button>
-        ))}
+        <div>
+          <h2>{scenario.title}</h2>
+          <p>{scenario.story}</p>
+        </div>
+        <div className="views" role="group" aria-label="3D 시점">
+          {(Object.keys(VIEWS) as View[]).map((key) => (
+            <button type="button" key={key} aria-pressed={view === key} onClick={() => setView(key)}>
+              {VIEWS[key]}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="screens">
         <div className="screen">
           <h3>실제 운전 (기록)</h3>
-          <div className="canvas">
+          <Screen>
             <Scene3D tracks={tracks} side="real" view={view} getTime={getTime} />
-          </div>
+          </Screen>
           <p className="numbers">
             거리 <strong>{now.real.gap.toFixed(1)}m</strong> · 속도 <strong>{kmh(now.real.speed)}km/h</strong>
             {scenario.speedEstimated && <span className="muted"> 추정</span>}
-            {crashed && <span className="crash"> 충돌, {kmh(now.real.speed)}km/h</span>}
+            {crashed && <span className="crash"> {crashText(now.real.speed)}</span>}
             {!crashed && now.real.ended && <span className="muted"> 기록 끝</span>}
           </p>
         </div>
         <div className="screen">
           <h3>ACC 운전 (시뮬레이션)</h3>
-          <div className="canvas">
+          <Screen>
             <Scene3D tracks={tracks} side="acc" view={view} getTime={getTime} />
-          </div>
+          </Screen>
           <p className="numbers">
             거리 <strong>{now.acc.gap.toFixed(1)}m</strong> · 속도 <strong>{kmh(now.acc.speed)}km/h</strong>
-            {now.acc.collided && <span className="crash"> 충돌, {kmh(now.acc.speed)}km/h</span>}
-            {!now.acc.active && <span className="muted"> 아직 넘겨받기 전</span>}
+            {scenario.speedEstimated && <span className="muted"> 추정</span>}
+            {now.acc.collided && <span className="crash"> {crashText(now.acc.speed)}</span>}
+            {!now.acc.collided && (
+              <span className={now.acc.active ? 'on' : 'muted'}>
+                {' '}
+                {now.acc.active ? 'ACC 운전 중' : '넘겨받기 전 (기록대로)'}
+              </span>
+            )}
           </p>
         </div>
       </div>
+
+      <Graph
+        tracks={tracks}
+        time={time}
+        refLabel={scenario.kind === 'crash' ? '실제 충돌' : '실제로 가장 가까웠던 순간'}
+        onSeek={moveTo}
+      />
 
       <div className="controls">
         <button type="button" className="play" onClick={toggle}>
@@ -86,15 +131,12 @@ export function Player({ scenario }: { scenario: Scenario }) {
           max={tracks.duration}
           step={0.05}
           value={time}
-          onChange={(event) => {
-            seek(Number(event.target.value))
-            setTime(Number(event.target.value))
-          }}
+          onChange={(event) => moveTo(Number(event.target.value))}
         />
         <span className="clock">
           {time.toFixed(1)} / {tracks.duration.toFixed(1)}초
         </span>
-        <div role="group" aria-label="재생 속도">
+        <div className="group" role="group" aria-label="재생 속도">
           {RATES.map((value) => (
             <button type="button" key={value} aria-pressed={rate === value} onClick={() => setRate(value)}>
               {value}x
@@ -103,11 +145,65 @@ export function Player({ scenario }: { scenario: Scenario }) {
         </div>
       </div>
 
-      <p className="result">
-        결과: {result.collided ? `충돌 ${kmh(result.collisionSpeed ?? 0)}km/h` : '충돌 피함'} · 최소 거리{' '}
-        {result.minGap.toFixed(1)}m · 최대 감속 {result.maxDecel.toFixed(1)}m/s² (목표 간격{' '}
-        {DEFAULT_TARGET_GAP}초, 처음부터 ACC)
-      </p>
+      <div className="panels">
+        <div className="panel">
+          <label className="setting">
+            <span>목표 간격</span>
+            <input
+              type="range"
+              min={1}
+              max={2.5}
+              step={0.1}
+              value={targetGap}
+              aria-valuetext={`${targetGap.toFixed(1)}초`}
+              onChange={(event) => setTargetGap(Number(event.target.value))}
+            />
+            <strong>{targetGap.toFixed(1)}초</strong>
+          </label>
+          <div className="setting">
+            <span id="takeover-name">넘겨받는 시점</span>
+            <div className="group" role="group" aria-labelledby="takeover-name">
+              {TAKEOVERS.map((value) => (
+                <button
+                  type="button"
+                  key={String(value)}
+                  aria-pressed={takeover === value}
+                  disabled={!canTakeOver(scenario, value)}
+                  onClick={() => chooseTakeover(value)}
+                >
+                  {takeoverName(value)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="hint">
+            {scenario.kind === 'crash' ? '실제 충돌' : '실제로 가장 가까웠던 순간'}의 몇 초 전에 ACC가 운전을 넘겨받을지
+            고릅니다.
+            {limit !== null &&
+              ` 운전자가 ${limit}초 전부터 세게 브레이크를 밟았으므로, 그보다 늦은 시점은 고를 수 없습니다.`}
+            {scenario.note && ` ${scenario.note}`}
+          </p>
+        </div>
+        <div className="panel">
+          <dl className="result">
+            <div>
+              <dt>ACC 결과</dt>
+              <dd className={result.collided ? 'crash' : 'on'}>{accOutcome(result)}</dd>
+            </div>
+            <div>
+              <dt>최소 거리</dt>
+              <dd>{result.minGap.toFixed(1)}m</dd>
+            </div>
+            <div>
+              <dt>최대 감속</dt>
+              <dd>{result.maxDecel.toFixed(1)}m/s²</dd>
+            </div>
+          </dl>
+          <p className="hint">
+            실제 운전: {realOutcome(scenario)}. 최소 거리와 최대 감속은 ACC가 넘겨받은 뒤의 값입니다.
+          </p>
+        </div>
+      </div>
     </section>
   )
 }

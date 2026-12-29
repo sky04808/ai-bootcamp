@@ -2,11 +2,10 @@ import { useEffect, useState } from 'react'
 import { Player } from './Player.tsx'
 import type { Scenario } from './sim/types.ts'
 
-const FIRST = '8676' // 지금은 한 상황만 보여준다
-
 function App() {
   const [scenarios, setScenarios] = useState<Scenario[] | null>(null)
   const [failed, setFailed] = useState(false)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
 
   useEffect(() => {
     fetch(`${import.meta.env.BASE_URL}scenarios.json`)
@@ -18,7 +17,7 @@ function App() {
       .catch(() => setFailed(true))
   }, [])
 
-  const scenario = scenarios?.find((item) => item.id === FIRST)
+  const scenario = scenarios?.find((item) => item.id === selectedId) ?? scenarios?.[0]
   return (
     <>
       <header className="top">
@@ -28,7 +27,27 @@ function App() {
       <main>
         {failed && <p role="alert">상황을 불러오지 못했습니다. 새로고침해 주세요.</p>}
         {!failed && !scenarios && <p role="status">상황 불러오는 중</p>}
-        {scenario && <Player scenario={scenario} />}
+        {scenarios && scenario && (
+          <>
+            <nav className="tabs" aria-label="상황 고르기">
+              {scenarios.map((item) => (
+                <button
+                  type="button"
+                  key={item.id}
+                  aria-current={item.id === scenario.id}
+                  onClick={() => setSelectedId(item.id)}
+                >
+                  <span className={item.kind === 'crash' ? 'kind crash' : 'kind'}>
+                    {item.kind === 'crash' ? '충돌' : '충돌할 뻔함'}
+                  </span>
+                  {item.title}
+                </button>
+              ))}
+            </nav>
+            {/* 상황을 바꾸면 설정과 재생 위치를 처음으로 되돌린다 */}
+            <Player key={scenario.id} scenario={scenario} />
+          </>
+        )}
       </main>
       <footer>
         <p>실제 기록을 단순화한 시뮬레이션입니다. 실제 차량의 안전 성능을 뜻하지 않습니다.</p>
