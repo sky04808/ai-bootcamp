@@ -533,6 +533,11 @@ details ul {
 
 /* 휴대폰: 재생 화면을 먼저, 목록을 아래에 쌓는다 */
 @media (max-width: 860px) {
+  /* 장면이 늦게 그려져도 브라우저가 화면을 목록 쪽으로 다시 내리지 않게 한다 */
+  html {
+    overflow-anchor: none;
+  }
+
   main,
   .screens {
     grid-template-columns: minmax(0, 1fr);
