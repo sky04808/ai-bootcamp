@@ -244,11 +244,18 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
                 계산식 고치기
               </button>
             </div>
+            <p className="hint">
+              {editing
+                ? '오른쪽 코드를 직접 고칩니다. 고치지 않으면 기본 ACC와 같습니다.'
+                : '기본 ACC는 비교 기준으로 넣어 둔 단순한 식입니다. 실제 차의 ACC가 아닙니다.'}
+            </p>
           </div>
-          <label className="setting">
-            <span>목표 간격</span>
+          <div className="setting">
+            <span id="gap-name">목표 간격</span>
             <input
               type="range"
+              aria-labelledby="gap-name"
+              aria-describedby="gap-hint"
               min={1}
               max={2.5}
               step={0.1}
@@ -257,7 +264,10 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
               onChange={(event) => setTargetGap(Number(event.target.value))}
             />
             <strong>{targetGap.toFixed(1)}초</strong>
-          </label>
+            <p className="hint" id="gap-hint">
+              달릴 때 앞차와 유지하려는 시간 간격입니다. 멈췄을 때의 간격(2m)은 따로입니다.
+            </p>
+          </div>
           <div className="setting">
             <span id="takeover-name">넘겨받는 시점</span>
             <div className="group" role="group" aria-labelledby="takeover-name">
@@ -275,10 +285,10 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
             </div>
           </div>
           <p className="hint">
-            {scenario.kind === 'crash' ? '실제 충돌' : '실제로 가장 가까웠던 순간'}의 몇 초 전에 ACC가 운전을 넘겨받을지
-            고릅니다.
+            운전을 사람에게서 ACC로 넘기는 순간입니다. {scenario.kind === 'crash' ? '실제 충돌' : '실제로 가장 가까웠던 순간'}의
+            몇 초 전인지 고릅니다.
             {limit !== null &&
-              ` 운전자가 ${limit}초 전부터 세게 브레이크를 밟았으므로, 그보다 늦은 시점은 고를 수 없습니다.`}
+              ` 운전자가 ${limit}초 전부터 세게 브레이크를 밟아, 그보다 늦은 시점은 고를 수 없습니다.`}
             {scenario.note && ` ${scenario.note}`}
           </p>
         </div>
