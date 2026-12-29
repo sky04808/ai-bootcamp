@@ -160,11 +160,20 @@ def to_row(scene, kind):
 
 
 def save_csv(path, rows):
+    # 사람이 열을 추가했을 수 있어 모든 행의 열을 모은다
+    fields = list(dict.fromkeys(name for row in rows for name in row))
+    # 저장하다 멈춰도 원래 파일이 남도록 다른 이름으로 다 쓴 뒤에 바꾼다
+    temp = path.with_name(path.name + ".tmp")
     # Excel에서 한글이 깨지지 않도록 utf-8-sig로 저장한다
-    with open(path, "w", encoding="utf-8-sig", newline="") as file:
-        writer = csv.DictWriter(file, fieldnames=list(rows[0]))
+    with open(temp, "w", encoding="utf-8-sig", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=fields, restval="")
         writer.writeheader()
         writer.writerows(rows)
+    try:
+        temp.replace(path)
+    except PermissionError:
+        temp.unlink()
+        raise SystemExit(f"{path.name} 파일이 열려 있어 저장하지 못했습니다. Excel을 닫고 다시 실행하세요.") from None
 
 
 def row_key(row):
@@ -175,13 +184,17 @@ def row_key(row):
 def keep_judgments(rows, old_rows):
     """사람이 적은 판정과 메모를 새 표로 옮긴다.
 
-    새 후보에서 밀려난 장면도 판정이 있으면 번호를 "제외"로 바꿔 맨 아래에 남긴다.
+    새 후보에서 밀려난 장면도 사람이 적은 것이 있으면 번호를 "제외"로 바꿔 맨 아래에 남긴다.
     """
-    judged = {row_key(row): row for row in old_rows if row["판정"] or row["메모"]}
+    made = {name for row in rows for name in row} - {"판정", "메모"}
+    # 사람이 추가한 열도 함께 옮긴다. 열보다 칸이 많은 행의 남는 값(None)은 뺀다
+    judged = {row_key(row): {k: v for k, v in row.items() if k is not None}
+              for row in old_rows if any(v for k, v in row.items() if k and k not in made)}
     result = []
     for row in rows:
         old = judged.pop(row_key(row), {})
-        result.append({**row, "판정": old.get("판정", ""), "메모": old.get("메모", "")})
+        extra = {name: value for name, value in old.items() if name not in row}
+        result.append({**row, **extra, "판정": old.get("판정", ""), "메모": old.get("메모", "")})
     return result + [{**row, "번호": "제외", "영상": ""} for row in judged.values()]
 
 

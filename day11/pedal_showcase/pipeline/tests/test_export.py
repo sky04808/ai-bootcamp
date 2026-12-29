@@ -38,6 +38,16 @@ def test_겹친_장면은_고른_종류의_순간이_8초다(monkeypatch, tmp_pa
         assert scene["source"]["startSec"] == pytest.approx(moment - 8)
 
 
+def test_빠진_프레임이_있는_장면은_거절한다():
+    full = 100 + np.arange(1200) / 20
+    export.check_frames(full, 10.0)
+    export.check_frames(np.delete(full, 700), 10.0)            # 장면 뒤에서 빠진 것은 상관없다
+    export.check_frames(np.delete(full, 100), 10.0)            # 한 장(0.05초)은 괜찮다
+    for missing in (range(100, 110), range(300, 310)):         # 장면 앞, 장면 안
+        with pytest.raises(ValueError):
+            export.check_frames(np.delete(full, missing), 10.0)
+
+
 def test_장면이_10개다():
     assert len(IDS) == len(set(IDS)) == 10
     assert sorted(p.name for p in OUT.iterdir() if p.is_dir()) == sorted(IDS)

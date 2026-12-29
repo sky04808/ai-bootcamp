@@ -16,12 +16,13 @@ from pathlib import Path
 import numpy as np
 
 from clean import STEP, load, load_segment
-from clip import AFTER, BEFORE, cut_clip, find_ffmpeg
+from clip import AFTER, BEFORE, CLIP_FRAMES, FPS, cut_clip, find_ffmpeg
 from detect import detect
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "public/scenes"
 CHUNK = 1
+MAX_LATE = 0.1      # 영상과 센서가 이보다 어긋나면 장면으로 쓰지 않는다(초)
 
 # 2026-12-29에 확정한 대표 장면. 번호는 candidates.csv와 같고, 화면에는 이 순서로 나온다
 SCENES = {
@@ -96,6 +97,17 @@ def build_scene(scene_id, row, data):
     }
 
 
+def check_frames(frame_times, start):
+    """원본에 빠진 프레임이 있으면 자른 영상과 센서의 시각이 어긋난다. 그런 장면은 쓰지 않는다."""
+    first = round(start * FPS)
+    times = frame_times[first:first + CLIP_FRAMES] - frame_times[0]
+    if len(times) < CLIP_FRAMES:
+        raise ValueError("영상 프레임이 모자람")
+    late = np.abs(times - start - np.arange(CLIP_FRAMES) / FPS).max()
+    if late > MAX_LATE:
+        raise ValueError(f"영상과 센서가 {late:.2f}초 어긋남. 다른 장면을 고르세요")
+
+
 def write_json(path, content, indent=None):
     path.parent.mkdir(parents=True, exist_ok=True)
     # allow_nan=False: 빈 값이 NaN으로 새어 나가면 바로 오류가 난다
@@ -125,6 +137,7 @@ def main():
         scene = build_scene(scene_id, row, data)
         write_json(folder / "scene.json", scene)
         source = data / row["주행"] / row["구간"] / "video.hevc"
+        check_frames(load(source.parent / "global_pose/frame_times"), scene["source"]["startSec"])
         cut_clip(source, folder / "video.mp4", scene["source"]["startSec"] + BEFORE)
         subprocess.run(
             [find_ffmpeg(), "-v", "error", "-y", "-ss", str(BEFORE), "-i", str(folder / "video.mp4"),

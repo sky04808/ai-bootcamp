@@ -60,19 +60,27 @@ def find_events(rows, route, first, frame_times):
 
 
 def score(marks, answers):
-    """(찾은 정답 수, 잘못 고른 수). 가까운 짝부터 하나씩만 맞춘다."""
-    pairs = sorted((abs(m - a), i, j) for i, m in enumerate(marks) for j, a in enumerate(answers))
-    used_marks, used_answers = set(), set()
-    for distance, i, j in pairs:
-        if distance <= MATCH_TIME and i not in used_marks and j not in used_answers:
-            used_marks.add(i)
-            used_answers.add(j)
-    return len(used_answers), len(marks) - len(used_marks)
+    """(찾은 정답 수, 잘못 고른 수). 하나씩만 짝지으며, 앞에서부터 맞추면 짝이 가장 많아진다."""
+    marks, answers = sorted(marks), sorted(answers)
+    i = j = found = 0
+    while i < len(marks) and j < len(answers):
+        if marks[i] < answers[j] - MATCH_TIME:
+            i += 1
+        elif marks[i] > answers[j] + MATCH_TIME:
+            j += 1
+        else:
+            i, j, found = i + 1, j + 1, found + 1
+    return found, len(marks) - found
 
 
 def read_csv(path):
-    with open(path, encoding="utf-8-sig", newline="") as file:
-        return list(csv.DictReader(file))
+    # Excel에서 'CSV UTF-8'이 아닌 'CSV'로 저장하면 cp949가 된다
+    data = Path(path).read_bytes()
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = data.decode("cp949")
+    return list(csv.DictReader(text.splitlines()))
 
 
 def prepare(data):
@@ -91,20 +99,28 @@ def prepare(data):
     print("experiment/index.html")
 
 
+def score_row(row, answers):
+    """참가자 기록 한 줄을 채점한다. 애매한 정답은 찾지 못해도, 골라도 점수에 영향이 없다."""
+    times = {"확실": [], "애매": []}
+    for answer in answers:
+        if answer["영상"].strip() == row["영상"]:
+            times[answer["확신"].strip()].append(float(answer["초"]))
+    marks = [float(mark) for mark in row["적은 시각(초)"].split()]
+    found, _ = score(marks, times["확실"])
+    _, wrong = score(marks, times["확실"] + times["애매"])
+    return {
+        **{name: row[name] for name in ("참가자", "방법", "영상", "걸린 시간(초)", "끝냄")},
+        "정답 중 찾은 수": f"{found} / {len(times['확실'])}", "잘못 고른 수": wrong,
+        "한마디": row["한마디"],
+    }
+
+
 def show_scores(paths):
-    """애매한 정답은 찾지 못해도, 골라도 점수에 영향을 주지 않게 따로 뺀다."""
     answers = read_csv(ROOT / "experiment/정답.csv")
-    print("참가자,방법,영상,걸린 시간(초),끝냄,정답 중 찾은 수,잘못 고른 수,한마디")
-    for path in paths:
-        for row in read_csv(path):
-            mine = [a for a in answers if a["영상"] == row["영상"]]
-            sure = [float(a["초"]) for a in mine if a["확신"] == "확실"]
-            unsure = [float(a["초"]) for a in mine if a["확신"] != "확실"]
-            marks = [float(m) for m in row["적은 시각(초)"].split()]
-            found, wrong = score(marks, sure)
-            _, wrong_with_unsure = score(marks, sure + unsure)
-            print(f'{row["참가자"]},{row["방법"]},{row["영상"]},{row["걸린 시간(초)"]},{row["끝냄"]},'
-                  f'{found}/{len(sure)},{min(wrong, wrong_with_unsure)},{row["한마디"]}')
+    rows = [score_row(row, answers) for path in paths for row in read_csv(path)]
+    writer = csv.DictWriter(sys.stdout, fieldnames=list(rows[0]), lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
 
 
 if __name__ == "__main__":
