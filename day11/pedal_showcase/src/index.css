@@ -511,17 +511,26 @@ input[type='range'] {
   font-variant-numeric: tabular-nums;
 }
 
-/* 계산식 편집기: 켜면 3D 화면을 낮춰 자리를 만든다 */
-.player.editing .canvas {
-  aspect-ratio: 3.7 / 1;
+/* 계산식 편집기: 켜면 오른쪽에 세로 칸을 만들고, 나머지는 왼쪽으로 모은다 */
+.player.editing {
+  grid-template-columns: minmax(0, 1fr) clamp(400px, 30vw, 560px);
+  column-gap: 12px;
 }
 
-.player.editing .panels {
-  grid-template-rows: auto 1fr;
+.player.editing > * {
+  grid-column: 1;
+}
+
+.player.editing > .head {
+  grid-column: 1 / -1;
+}
+
+.player.editing > .editor {
+  grid-row: 2 / span 4;
+  grid-column: 2;
 }
 
 .editor {
-  grid-row: span 2;
   grid-template-rows: auto 1fr auto auto;
   gap: 8px;
 }
