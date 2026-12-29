@@ -1,6 +1,6 @@
 import { OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { useRef } from 'react'
+import { memo, useRef, useState } from 'react'
 import { Vector3 } from 'three'
 import type { Camera, Group, Mesh, MeshStandardMaterial } from 'three'
 import type { Timeline } from './timeline.ts'
@@ -79,13 +79,40 @@ function placeTag(
   tag.style.transform = `translate(${left}px, ${top}px) translate(-50%, -50%)`
 }
 
+// 시점: 카메라 위치와 바라보는 곳
+const VIEWS = {
+  me: { name: '자차', position: new Vector3(-11, 5.5, 0), target: new Vector3(16, 0, 0) },
+  top: { name: '항공', position: new Vector3(8, 52, 0), target: new Vector3(15, 0, 0) },
+  free: { name: '자유', position: null, target: new Vector3(16, 0, 0) },
+}
+type View = keyof typeof VIEWS
+
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// 자차·항공은 정해진 자리로 부드럽게 옮기고, 자유는 지금 자리에서 마우스로 돌린다
+function CameraRig({ view }: { view: View }) {
+  const target = useRef(VIEWS.me.target.clone())
+  useFrame(({ camera }, delta) => {
+    const { position, target: goal } = VIEWS[view]
+    if (!position) return
+    const ratio = reducedMotion() ? 1 : 1 - Math.exp(-7 * delta)
+    camera.position.lerp(position, ratio)
+    target.current.lerp(goal, ratio)
+    camera.lookAt(target.current)
+  })
+  return view === 'free' ? (
+    <OrbitControls target={VIEWS.free.target} maxPolarAngle={Math.PI * 0.42} maxDistance={90} />
+  ) : null
+}
+
 type Props = { timeline: Timeline; focusId: string | null; getTime: () => number }
 type Tags = {
   myTag: React.RefObject<HTMLDivElement | null>
   leadTag: React.RefObject<HTMLDivElement | null>
+  focusTag: React.RefObject<HTMLDivElement | null>
 }
 
-function World({ timeline, focusId, getTime, myTag, leadTag }: Props & Tags) {
+function World({ timeline, focusId, getTime, myTag, leadTag, focusTag }: Props & Tags) {
   const cars = useRef(new Map<string, Group>())
   const dashes = useRef<Group>(null)
   const line = useRef<Mesh>(null)
@@ -128,6 +155,15 @@ function World({ timeline, focusId, getTime, myTag, leadTag }: Props & Tags) {
       camera,
       size,
     )
+    // 주목할 차가 앞차가 되면 앞차 이름표만 남긴다
+    const focus = focusId && focusId !== now.leadId ? visible.get(focusId) : undefined
+    placeTag(
+      focusTag.current,
+      focus ? '주목할 차' : null,
+      focus ? [centerX(focus.x), 2.4, -focus.y] : [0, 0, 0],
+      camera,
+      size,
+    )
   })
 
   return (
@@ -152,22 +188,38 @@ function World({ timeline, focusId, getTime, myTag, leadTag }: Props & Tags) {
         <boxGeometry args={[1, 0.06, 0.12]} />
         <meshBasicMaterial color="#2dd4bf" />
       </mesh>
-      <OrbitControls target={[14, 0, 0]} maxPolarAngle={Math.PI / 2 - 0.05} />
     </>
   )
 }
 
-export function Scene3D(props: Props) {
+export const Scene3D = memo(function Scene3D(props: Props) {
+  const [view, setView] = useState<View>('me')
   const myTag = useRef<HTMLDivElement>(null)
   const leadTag = useRef<HTMLDivElement>(null)
+  const focusTag = useRef<HTMLDivElement>(null)
   return (
     <div className="scene3d">
-      <Canvas camera={{ position: [-13, 9, 0], fov: 50, near: 0.1, far: 300 }}>
-        <color attach="background" args={['#0b1014']} />
-        <World {...props} myTag={myTag} leadTag={leadTag} />
+      <Canvas camera={{ position: VIEWS.me.position.toArray(), fov: 50, near: 0.1, far: 300 }}>
+        <color attach="background" args={['#0a1013']} />
+        <CameraRig view={view} />
+        <World {...props} myTag={myTag} leadTag={leadTag} focusTag={focusTag} />
       </Canvas>
+      <div className="tag" ref={focusTag} />
       <div className="tag" ref={myTag} />
       <div className="tag" ref={leadTag} />
+      <div className="views" role="group" aria-label="3D 시점">
+        {(Object.keys(VIEWS) as View[]).map((key) => (
+          <button type="button" key={key} aria-pressed={view === key} onClick={() => setView(key)}>
+            {VIEWS[key].name}
+          </button>
+        ))}
+      </div>
+      <p className="scene-note">
+        <span className="dot me" /> 내 차 <span className="dot focus" /> 주목할 차{' '}
+        <span className="dot other" /> 주변 차
+        <br />
+        차로선은 참고용, 차량 크기는 실제와 다를 수 있음
+      </p>
     </div>
   )
-}
+})

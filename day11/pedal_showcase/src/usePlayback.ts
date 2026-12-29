@@ -8,6 +8,7 @@ export function usePlayback(duration: number) {
   const [playing, setPlaying] = useState(false)
   const [rate, setRateState] = useState(1)
   const [failed, setFailed] = useState(false)
+  const [loading, setLoading] = useState(true)
   const rateRef = useRef(1)
   const failedRef = useRef(false)
 
@@ -76,7 +77,9 @@ export function usePlayback(duration: number) {
     ref: videoRef,
     onPlay: () => setPlaying(true),
     onPause: () => setPlaying(false),
+    onCanPlay: () => setLoading(false),
+    onWaiting: () => setLoading(true),
     onError: onVideoError,
   }
-  return { videoProps, getTime, playing, rate, failed, seek, toggle, setRate }
+  return { videoProps, getTime, playing, rate, failed, loading, seek, toggle, setRate }
 }

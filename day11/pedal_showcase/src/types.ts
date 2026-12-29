@@ -31,3 +31,11 @@ export type Scene = {
   source: { chunk: 1 | 2; route: string; segment: number; startSec: number }
   frames: Frame[]
 }
+
+// index.json: 목록에 필요한 값만 담는다
+export type SceneSummary = Pick<Scene, 'id' | 'types' | 'title' | 'headline' | 'source'>
+
+export type SceneIndex = {
+  summary: { minutes: number; events: number }
+  scenes: SceneSummary[]
+}
