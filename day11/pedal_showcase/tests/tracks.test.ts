@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { basicAcc } from '../src/sim/acc.ts'
 import { canTakeOver, simulate, STEP, TAKEOVERS, type SimResult } from '../src/sim/simulate.ts'
-import { buildTracks, type Tracks } from '../src/sim/tracks.ts'
+import { buildTracks, FAST_RATE, type Tracks } from '../src/sim/tracks.ts'
 import type { Scenario } from '../src/sim/types.ts'
 
 const scenarios: Scenario[] = JSON.parse(
@@ -105,15 +105,42 @@ test('ACC가 충돌하면 오른쪽 화면은 닿은 채로 멈춘다', () => {
   assert.deepEqual([safe.realCrashTime, safe.accCrashTime], [null, null])
 })
 
-test('재생은 기록의 끝과 가장 가까웠던 순간을 모두 담는다', () => {
+test('재생은 기록의 끝을 지나고, ACC가 자리를 잡을 때까지 보여준다', () => {
   eachCase((scenario, tracks, result) => {
-    assert.ok(tracks.duration >= tracks.recordEnd)
-    if (result.collided) return
+    const where = `${scenario.id} ${tracks.takeoverTime}초`
+    // 끝난 뒤 1.5초를 더 보여준다
+    assert.ok(tracks.duration >= tracks.recordEnd + 1.5 - 1e-9, where)
+    assert.ok(tracks.duration <= (scenario.frames.length - 1) * STEP + 8 + 1.5 + 1e-9, where)
+    if (result.collided) {
+      assert.ok(tracks.duration >= (result.steps.length - 1) * STEP + 1.5 - 1e-9, where)
+      return
+    }
+    // 끝날 때는 가장 가까운 순간을 이미 보여줬거나, 앞차와 속도가 같아져 더 볼 것이 없다
     let closest = Infinity
-    for (let time = tracks.takeoverTime; time <= tracks.duration; time += STEP) {
+    for (let time = tracks.takeoverTime; time <= tracks.duration + 1e-9; time += STEP) {
       closest = Math.min(closest, tracks.at(time).acc.gap)
     }
-    assert.ok(Math.abs(closest - result.minGap) < 1e-6, `${scenario.id}: ${closest} / ${result.minGap}`)
+    const end = tracks.at(tracks.duration).acc
+    const closing = tracks.at(tracks.duration - 1).acc.gap - end.gap // 마지막 1초 동안 줄어든 거리(m)
+    assert.ok(closest - result.minGap < 0.06 || closing < 0.15, `${where}: 본 최소 ${closest}, 최소 ${result.minGap}, ${closing}`)
+    // 빠르게 넘기는 구간은 기록이 끝난 뒤에만 있다
+    assert.ok(tracks.fastFrom >= tracks.recordEnd)
+  })
+})
+
+test('기본 설정에서 실제로 걸리는 재생 시간은 14초를 넘지 않는다', () => {
+  for (const scenario of scenarios) {
+    const tracks = buildTracks(scenario, simulate(scenario, { targetGap: 1.5, takeover: null, controller: basicAcc }))
+    const fast = Math.max(0, tracks.duration - Math.max(tracks.fastFrom, tracks.start))
+    const seconds = tracks.duration - tracks.start - fast + fast / FAST_RATE
+    assert.ok(seconds <= 14, `${scenario.id}: ${seconds}`)
+  }
+})
+
+test('처음 재생은 기준 순간의 8초 전이나 그보다 앞에서 시작한다', () => {
+  eachCase((scenario, tracks) => {
+    assert.ok(tracks.start >= 0 && tracks.start <= Math.max(0, scenario.refTime - 8) + 1e-9)
+    assert.ok(tracks.start < tracks.duration)
   })
 })
 
