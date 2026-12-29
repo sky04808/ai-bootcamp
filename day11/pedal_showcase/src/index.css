@@ -1,0 +1,45 @@
+:root {
+  color-scheme: dark;
+  --bg: #0a1013;
+  --panel: #111a1f;
+  --line: #24323a;
+  --text: #e4edf0;
+  --muted: #93a5ae;
+  --accent: #2dd4bf;
+  --me: #3b82f6;
+  --lead: #ef4444;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 Pretendard, system-ui, 'Malgun Gothic', sans-serif;
+  word-break: keep-all;
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+.intro {
+  display: grid;
+  gap: 8px;
+  place-content: center;
+  min-height: 100vh;
+  text-align: center;
+}
+
+.intro h1 {
+  color: var(--accent);
+  font-size: 40px;
+}
+
+.muted {
+  color: var(--muted);
+}
