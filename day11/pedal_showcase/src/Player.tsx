@@ -16,7 +16,7 @@ import {
   type SimResult,
   type Takeover,
 } from './sim/simulate.ts'
-import { buildTracks } from './sim/tracks.ts'
+import { buildTracks, FAST_RATE } from './sim/tracks.ts'
 import type { Scenario } from './sim/types.ts'
 import { useClock } from './useClock.ts'
 
@@ -37,10 +37,14 @@ function Dial({ label, value, unit, note = '' }: { label: string; value: string 
   )
 }
 
-function Screen({ children, hud }: { children: React.ReactNode; hud: React.ReactNode }) {
+type ScreenProps = { children: React.ReactNode; hud: React.ReactNode; banner: React.ReactNode }
+
+// hud: 화면 위에 띄우는 계기판. banner: 충돌했거나 피했을 때 화면 가운데에 크게 띄우는 결과
+function Screen({ children, hud, banner }: ScreenProps) {
   return (
     <div className="canvas">
       {hud}
+      {banner}
       <ErrorBoundary fallback={<p className="canvas-message">3D를 표시하지 못했습니다. 숫자와 그래프는 그대로 볼 수 있습니다.</p>}>
         <Suspense fallback={<p className="canvas-message">3D 불러오는 중</p>}>{children}</Suspense>
       </ErrorBoundary>
@@ -94,7 +98,11 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
   const result = mine ? good.result : basic
   // 화면의 결과가 지금 설정으로 계산한 것이 아닐 때 그 사실을 알린다
   const stale = mine && (good.targetGap !== targetGap || good.takeover !== takeover)
-  let notice = `실제 운전: ${realOutcome(scenario)}. 최소 거리와 최대 감속은 ACC가 넘겨받은 뒤의 값입니다.`
+  // 결과 칸에는 짧게, 화면 제목 옆에는 길게 쓴다
+  const realShort = scenario.kind === 'crash' ? realOutcome(scenario) : '충돌 피함'
+  let notice =
+    (scenario.kind === 'crash' ? '' : `실제 운전은 ${realOutcome(scenario).replace('충돌 피함 · ', '')}였습니다. `) +
+    '최소 거리와 최대 감속은 ACC가 넘겨받은 뒤의 값입니다.'
   if (editing && problem) {
     notice = !mine
       ? '계산식에 오류가 있어 기본 ACC의 결과를 보여 주고 있습니다.'
@@ -108,7 +116,12 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
     onApply(code)
   }
   const tracks = useMemo(() => buildTracks(scenario, result), [scenario, result])
-  const { getTime, seek, play, toggle, setRate, playing, rate } = useClock(tracks.duration)
+  const { getTime, seek, play, toggle, setRate, playing, rate } = useClock(tracks.duration, tracks.start, tracks.fastFrom, FAST_RATE)
+  // 재생은 변화가 거의 없어지면 끝내므로, 그 뒤에 조금 더 다가간 경우를 알린다
+  if (!result.collided && tracks.at(tracks.duration).acc.gap - result.minGap >= 0.15) {
+    notice += ' 재생이 끝난 뒤에도 아주 천천히 다가가 최소 거리에 이릅니다.'
+  }
+  const skipping = playing && time >= tracks.fastFrom && time < tracks.duration
 
   // 숫자와 그래프도 3D와 같은 시계를 읽는다
   useEffect(() => {
@@ -165,9 +178,15 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
               <p className="numbers">
                 <Dial label="속도" value={kmh(now.real.speed)} unit="km/h" note={scenario.speedEstimated ? '추정' : ''} />
                 <Dial label="거리" value={now.real.gap.toFixed(1)} unit="m" />
-                {crashed && <span className="chip crash">{crashText(now.real.speed)}</span>}
                 {!crashed && now.real.ended && <span className="chip">기록 끝</span>}
               </p>
+            }
+            banner={
+              crashed ? (
+                <strong className="banner crash">{crashText(now.real.speed)}</strong>
+              ) : (
+                now.real.ended && <strong className="banner">충돌 피함</strong>
+              )
             }
           >
             <Scene3D tracks={tracks} side="real" view={view} getTime={getTime} />
@@ -185,13 +204,20 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
               <p className="numbers">
                 <Dial label="속도" value={kmh(now.acc.speed)} unit="km/h" note={scenario.speedEstimated ? '추정' : ''} />
                 <Dial label="거리" value={now.acc.gap.toFixed(1)} unit="m" />
-                {now.acc.collided && <span className="chip crash">{crashText(now.acc.speed)}</span>}
                 {!now.acc.collided && (
                   <span className={now.acc.active ? 'chip on' : 'chip'}>
                     {now.acc.active ? 'ACC 운전 중' : '넘겨받기 전 (기록대로)'}
                   </span>
                 )}
               </p>
+            }
+            banner={
+              now.acc.collided ? (
+                <strong className="banner crash">{crashText(now.acc.speed)}</strong>
+              ) : (
+                // 피한 결과는 재생이 끝났을 때 알려 준다
+                time >= tracks.duration && <strong className="banner on">충돌 피함</strong>
+              )
             }
           >
             <Scene3D tracks={tracks} side="acc" view={view} getTime={getTime} />
@@ -208,7 +234,7 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
 
       <div className="controls">
         <button type="button" className="play" onClick={toggle}>
-          {playing ? '일시정지' : '재생'}
+          {playing ? '일시정지' : time >= tracks.duration ? '다시 보기' : '재생'}
         </button>
         <input
           type="range"
@@ -220,6 +246,7 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
           value={time}
           onChange={(event) => moveTo(Number(event.target.value))}
         />
+        {skipping && <span className="chip on">느린 구간 {FAST_RATE}배속</span>}
         <span className="clock">
           {time.toFixed(1)} / {tracks.duration.toFixed(1)}초
         </span>
@@ -294,6 +321,13 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
         </div>
         <div className="panel">
           <dl className="result">
+            <div>
+              <dt>실제 운전</dt>
+              <dd className={scenario.kind === 'crash' ? 'crash' : undefined}>{realShort}</dd>
+            </div>
+            <div className="versus" aria-hidden="true">
+              →
+            </div>
             <div>
               <dt>{mine ? '내 계산식 결과' : editing ? '기본 ACC 결과' : 'ACC 결과'}</dt>
               <dd className={result.collided ? 'crash' : 'on'}>{accOutcome(result)}</dd>

@@ -21,10 +21,12 @@ const LANE = 3.5
 const ROAD_WIDTH = LANE * 3
 const SHOULDER = 1.6
 const EDGE = ROAD_WIDTH / 2 + SHOULDER // 가드레일이 서는 곳
-const PERIOD = 24 // 도로 무늬가 되풀이되는 길이. 도로는 이만큼씩 옮겨 다닌다
+const PERIOD = 48 // 도로와 풍경의 무늬가 되풀이되는 길이. 도로는 이만큼씩 옮겨 다닌다
 const ROAD_LENGTH = 1440
 const WHEEL = 0.33
+const MIN_SPAN = 9 // 두 차가 붙어 있어도 이만큼(m)은 보여준다
 const MAX_SPAN = 600 // 두 차가 이만큼(m) 떨어질 때까지는 한 화면에 담는다
+const MARGIN = 5 // 양옆에 남기는 여백(m)
 const FOG = '#2c3148' // index.css의 하늘 아래쪽 색과 같아야 한다
 
 const COLORS = { me: '#3b82f6', lead: '#d5dde3' }
@@ -142,12 +144,17 @@ function Car({ color, ref }: { color: string; ref: React.Ref<CarApi> }) {
 }
 
 // 같은 모양을 여러 곳에 한 번에 그린다
-function Repeat({ at, children }: { at: [number, number, number][]; children: React.ReactNode }) {
+// 위치 셋, 또는 위치 셋과 크기 셋
+type Spot = [number, number, number] | [number, number, number, number, number, number]
+
+function Repeat({ at, children }: { at: Spot[]; children: React.ReactNode }) {
   const place = useCallback(
     (mesh: InstancedMesh | null) => {
       if (!mesh) return
       const matrix = new Matrix4()
-      at.forEach(([x, y, z], i) => mesh.setMatrixAt(i, matrix.makeTranslation(x, y, z)))
+      at.forEach(([x, y, z, sx = 1, sy = 1, sz = 1], i) => {
+        mesh.setMatrixAt(i, matrix.makeScale(sx, sy, sz).setPosition(x, y, z))
+      })
       mesh.instanceMatrix.needsUpdate = true
     },
     [at],
@@ -159,16 +166,40 @@ function Repeat({ at, children }: { at: [number, number, number][]; children: Re
   )
 }
 
-function along(step: number, y: number, zs: number[]): [number, number, number][] {
-  const points: [number, number, number][] = []
+function along(step: number, y: number, zs: number[]): Spot[] {
+  const points: Spot[] = []
   for (const z of zs) for (let x = -ROAD_LENGTH / 2; x < ROAD_LENGTH / 2; x += step) points.push([x, y, z])
   return points
 }
 const DASHES = along(12, 0.01, [-LANE / 2, LANE / 2])
 const FAR_POSTS = along(6, 0.35, [-EDGE])
 const NEAR_POSTS = along(6, 0.35, [EDGE])
-const POLES = along(PERIOD, 3.5, [-EDGE - 0.6]) // 카메라를 가리지 않도록 먼 쪽에만 세운다
-const LAMPS = along(PERIOD, 7, [-EDGE + 0.4])
+const POLES = along(24, 3.5, [-EDGE - 0.6]) // 카메라를 가리지 않도록 먼 쪽에만 세운다
+const LAMPS = along(24, 7, [-EDGE + 0.4])
+
+// 길가의 나무와 먼 건물. 지나가는 빠르기로 속도가 느껴진다.
+// 번호로 정해지는 값이라 볼 때마다 같은 풍경이 나온다
+const noise = (n: number) => {
+  const x = Math.sin(n * 127.1 + 3.7) * 43758.5453
+  return x - Math.floor(x)
+}
+function scenery(perPeriod: number, place: (n: number, x: number) => Spot): Spot[] {
+  const spots: Spot[] = []
+  for (let start = -ROAD_LENGTH / 2; start < ROAD_LENGTH / 2; start += PERIOD) {
+    for (let n = 0; n < perPeriod; n++) spots.push(place(n, start + ((n + noise(n) * 0.6) * PERIOD) / perPeriod))
+  }
+  return spots
+}
+const tree = (side: number) => (n: number, x: number): Spot => {
+  const height = 3 + noise(n + 20) * 3.5
+  return [x, height / 2 + 0.2, side * (EDGE + 2.5 + noise(n + 40) * 5), 1 + noise(n + 60) * 0.8, height, 1 + noise(n + 60) * 0.8]
+}
+const FAR_TREES = scenery(7, tree(-1))
+const NEAR_TREES = scenery(7, tree(1))
+const BUILDINGS = scenery(6, (n, x) => {
+  const height = 7 + noise(n + 80) * 24
+  return [x, height / 2, -45 - noise(n + 100) * 30, 7 + noise(n + 120) * 7, height, 10]
+})
 
 type RoadProps = { group: React.RefObject<Group | null>; nearRail: React.RefObject<Group | null> }
 
@@ -179,7 +210,13 @@ function Road({ group, nearRail }: RoadProps) {
       <meshStandardMaterial color="#8b959e" metalness={0.7} roughness={0.4} />
     </mesh>
   )
-  const posts = (at: [number, number, number][]) => (
+  const trees = (at: Spot[]) => (
+    <Repeat at={at}>
+      <coneGeometry args={[1, 1, 6]} />
+      <meshStandardMaterial color="#1c3a2a" roughness={1} flatShading />
+    </Repeat>
+  )
+  const posts = (at: Spot[]) => (
     <Repeat at={at}>
       <boxGeometry args={[0.12, 0.7, 0.12]} />
       <meshStandardMaterial color="#6a747c" />
@@ -207,11 +244,17 @@ function Road({ group, nearRail }: RoadProps) {
       ))}
       {rail(-EDGE)}
       {posts(FAR_POSTS)}
-      {/* 카메라 쪽 가드레일은 옆에서 볼 때 화면을 가리므로 그때만 숨긴다 */}
+      {/* 카메라 쪽 가드레일과 나무는 옆에서 볼 때 화면을 가리므로 그때만 숨긴다 */}
       <group ref={nearRail}>
         {rail(EDGE)}
         {posts(NEAR_POSTS)}
+        {trees(NEAR_TREES)}
       </group>
+      {trees(FAR_TREES)}
+      <Repeat at={BUILDINGS}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial color="#1d2439" roughness={1} />
+      </Repeat>
       <Repeat at={POLES}>
         <boxGeometry args={[0.16, 7, 0.16]} />
         <meshStandardMaterial color="#3d464e" />
@@ -246,10 +289,10 @@ function World({ tracks, side, view, getTime, paint }: Props & { paint: (overlay
     me.current?.update(myCenter, car.braking)
     lead.current?.update(car.leadX + HALF, car.leadBraking)
 
-    // 두 화면이 같은 자리를 같은 크기로 보도록, 더 먼 쪽의 거리에 맞춘다
-    const span = Math.min(MAX_SPAN, Math.max(6, now.real.gap, now.acc.gap))
-    const width = span + CAR_LENGTH * 2 + 6
-    const center = car.leadX + CAR_LENGTH - (span + CAR_LENGTH * 2) / 2
+    // 이 화면의 두 차가 화면을 채우도록 잡는다. 가까우면 크게, 멀면 넓게 보인다
+    const span = Math.min(MAX_SPAN, Math.max(MIN_SPAN, car.gap))
+    const width = span + CAR_LENGTH * 2 + MARGIN
+    const center = car.x + car.gap / 2
     const lens = camera as PerspectiveCamera
     const halfWidth = Math.tan((lens.fov * Math.PI) / 360) * (size.width / size.height)
     const distance = width / (2 * halfWidth)
@@ -260,17 +303,18 @@ function World({ tracks, side, view, getTime, paint }: Props & { paint: (overlay
     fog.far = fog.near + 275
 
     if (view === 'side') {
+      // 낮은 눈높이에서 본다. 도로가 화면 아래쪽에 놓이고 위에는 길가 풍경이 보인다
       camera.up.set(0, 1, 0)
-      camera.position.set(center, 2 + distance * 0.15, distance)
-      camera.lookAt(center, 1, 0)
+      camera.position.set(center, 1.3 + distance * 0.08, distance)
+      camera.lookAt(center, 1.2 + distance * 0.03, 0)
     } else if (view === 'top') {
       camera.up.set(0, 0, -1)
       camera.position.set(center, distance, 0)
       camera.lookAt(center, 0, 0)
     } else {
       camera.up.set(0, 1, 0)
-      camera.position.set(myCenter - 10.5, 4.4, 0)
-      camera.lookAt(myCenter + 7, 0.6, 0)
+      camera.position.set(myCenter - 9.5, 3.6, 0)
+      camera.lookAt(myCenter + 8, 0.7, 0)
     }
 
     // 충돌한 화면만 잠깐 흔들리고 붉게 번쩍인다. 시각으로 정하므로 되감아도 똑같이 보인다

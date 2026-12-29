@@ -8,8 +8,12 @@ import type { Scenario } from './types.ts'
 export const CAR_LENGTH = 4.6
 export const CAR_WIDTH = 1.8
 const BRAKE_LIGHT = -1 // 이보다 센 감속이면 브레이크등을 켠다(m/s²)
-const TAIL_STEPS = 10 // 끝난 뒤 1초를 더 보여준다
-const SETTLED = 0.05 // 속도 차이와 가속도가 이보다 작으면 자리를 잡은 것으로 본다
+const TAIL_STEPS = 15 // 끝난 뒤 1.5초를 더 보여준다
+const LEAD_STEPS = 80 // 기준 순간의 8초 전부터 보여준다
+const NEAR = 0.05 // 최소 거리에 이만큼(m) 안으로 들어오면 가장 가까운 순간으로 본다
+const CALM = 0.1 // 속도 차이(m/s)와 가속도(m/s²)가 이보다 작으면 자리를 잡은 것으로 본다
+const SLOW = { speed: 1, accel: 0.5 } // 이보다 느리게 다가가는 구간은 빠르게 넘긴다
+export const FAST_RATE = 4 // 빠르게 넘길 때의 배속
 
 export type CarNow = {
   gap: number // 앞차 뒤 범퍼까지의 거리(m)
@@ -27,6 +31,8 @@ export type Moment = {
 
 export type Tracks = {
   duration: number
+  start: number // 처음 재생을 시작하는 시각
+  fastFrom: number // 이 시각부터는 거의 변화가 없어 빠르게 넘긴다. 없으면 Infinity
   takeoverTime: number
   recordEnd: number
   refTime: number
@@ -43,18 +49,21 @@ export function buildTracks(scenario: Scenario, result: SimResult): Tracks {
   const simLast = result.steps.length - 1
   const leadSpeed = (i: number) => frames[Math.min(i, last)].lead
 
-  // 기록이 끝난 뒤에는 ACC 차가 자리를 잡으면(앞차와 속도가 같아지면) 재생을 끝낸다.
-  // 가장 가까웠던 순간은 반드시 보여준다
-  let closest = result.takeoverIndex
-  let settled = simLast
-  for (let i = simLast; i >= result.takeoverIndex; i--) {
-    const step = result.steps[i]
-    if (step.gap <= result.steps[closest].gap) closest = i
-    const calm = Math.abs(step.speed - leadSpeed(i)) < SETTLED && Math.abs(step.accel) < SETTLED
-    if (calm && (settled === i + 1 || i === simLast)) settled = i
-  }
-  const end = Math.max(last, closest, settled)
+  // 재생은 볼 것이 끝나면 멈춘다. ACC 차가 가장 가까운 거리에 이르렀거나(NEAR), 앞차와 속도가 같아지면(CALM) 끝낸다.
+  // 그 전에 아주 느리게 다가가기만 하는 구간(SLOW)은 빠르게 넘긴다
+  const steps = result.steps
+  let near = result.takeoverIndex
+  while (near < simLast && steps[near].gap > result.minGap + NEAR) near++
+  let calm = simLast
+  let slow = simLast // 이 뒤로는 끝까지 아주 느리게만 움직인다
+  const quiet = (i: number, speed: number, accel: number) =>
+    Math.abs(steps[i].speed - leadSpeed(i)) < speed && Math.abs(steps[i].accel) < accel
+  while (calm > result.takeoverIndex && quiet(calm - 1, CALM, CALM)) calm--
+  while (slow > Math.max(last, result.takeoverIndex) && quiet(slow - 1, SLOW.speed, SLOW.accel)) slow--
+  const end = result.collided ? Math.max(last, simLast) : Math.max(last, Math.min(near, calm))
   const count = end + 1 + TAIL_STEPS
+  // 처음 재생은 기준 순간의 조금 앞에서 시작한다. 앞부분은 재생 막대로 되돌려 볼 수 있다
+  const startIndex = Math.max(0, Math.min(Math.round(scenario.refTime / STEP), near) - LEAD_STEPS)
 
   const leadX = [0]
   for (let i = 1; i < count; i++) leadX.push(leadX[i - 1] + leadSpeed(i - 1) * STEP)
@@ -111,6 +120,8 @@ export function buildTracks(scenario: Scenario, result: SimResult): Tracks {
 
   return {
     duration: (count - 1) * STEP,
+    start: startIndex * STEP,
+    fastFrom: !result.collided && slow < end ? slow * STEP : Infinity,
     takeoverTime: result.takeoverIndex * STEP,
     recordEnd: last * STEP,
     refTime: scenario.refTime,

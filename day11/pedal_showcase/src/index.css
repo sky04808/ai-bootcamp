@@ -5,7 +5,7 @@
   --line: #22303a;
   --danger: #ff5d52;
   --text: #e4edf0;
-  --muted: #93a5ae;
+  --muted: #a9b9c1;
   --accent: #2dd4bf;
   --me: #3b82f6;
   --lead: #d5dde3;
@@ -20,7 +20,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 14px/1.5 Pretendard, system-ui, 'Malgun Gothic', sans-serif;
+  font: 15px/1.5 Pretendard, system-ui, 'Malgun Gothic', sans-serif;
   word-break: keep-all;
 }
 
@@ -92,6 +92,9 @@ footer {
 }
 
 footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 24px;
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 13px;
@@ -318,7 +321,7 @@ input[type='range'] {
   min-width: 1.6em;
   margin-right: 2px;
   color: var(--text);
-  font-size: 22px;
+  font-size: 28px;
   line-height: 1.2;
   text-align: right;
 }
@@ -420,7 +423,7 @@ input[type='range'] {
   position: absolute;
   left: 6px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   pointer-events: none;
 }
 
@@ -450,7 +453,7 @@ input[type='range'] {
   top: 2px;
   right: 4px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-style: normal;
   white-space: nowrap;
 }
@@ -508,8 +511,54 @@ input[type='range'] {
 
 .result {
   display: flex;
-  gap: 32px;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 4px 28px;
   margin: 0;
+}
+
+.versus {
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1.5;
+}
+
+/* 충돌했거나 피했을 때 3D 화면 위쪽 가운데에 크게 띄우는 결과 */
+.banner {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  left: 50%;
+  padding: 2px 20px;
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  background: rgb(5 8 15 / 82%);
+  font-size: 26px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  animation: pop 0.25s ease-out;
+  pointer-events: none;
+}
+
+.banner.crash {
+  border-color: var(--danger);
+}
+
+.banner.on {
+  border-color: var(--accent);
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banner {
+    animation: none;
+  }
 }
 
 .result dt {
@@ -519,7 +568,8 @@ input[type='range'] {
 
 .result dd {
   margin: 0;
-  font-size: 22px;
+  font-size: 28px;
+  line-height: 1.25;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -653,4 +703,14 @@ input[type='range'] {
   .head {
     display: grid;
   }
+}
+
+/* 편집 화면은 결과 칸이 좁아서 글자를 조금 줄여 한 줄에 담는다 */
+.player.editing .result {
+  column-gap: 18px;
+}
+
+.player.editing .result dd,
+.player.editing .versus {
+  font-size: 21px;
 }
