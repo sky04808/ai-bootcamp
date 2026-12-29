@@ -20,10 +20,9 @@ test('위험 순간의 설명과 원본 위치', () => {
   const cutin = read('cutin-02/scene.json')
   assert.equal(eventText(cutin), '끼어들기·짧은 차간 · 앞차와 10.8m · 차간 0.42초')
   assert.equal(sourceText(cutin, 8), '2018-08-03 10:35 주행의 12분\u00a038초')
-  assert.match(eventText(read('brake-01/scene.json')), /^급감속 · 감속도 -3\.2m\/s² · 앞차와/)
+  assert.match(eventText(read('brake-02/scene.json')), /^급감속 · 감속도 -3\.2m\/s² · 앞차와/)
 })
 
-test('모든 장면의 위험 순간은 8초다', () => {
-  // 목록은 scene.json을 받지 않고 8초로 원본 위치를 계산한다
-  for (const { id } of read('index.json').scenes) assert.equal(read(`${id}/scene.json`).eventTime, 8)
+test('목록과 장면 파일의 위험 순간이 같다', () => {
+  for (const { id, eventTime } of read('index.json').scenes) assert.equal(read(`${id}/scene.json`).eventTime, eventTime)
 })

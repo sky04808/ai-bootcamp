@@ -21,9 +21,9 @@ def find_ffmpeg():
     raise FileNotFoundError("ffmpeg를 찾을 수 없음: winget install Gyan.FFmpeg")
 
 
-def cut_clip(source, target, event_time):
-    """위험 순간이 8초에 오도록 15초(300장)를 잘라 mp4로 만든다."""
-    start = round((event_time - BEFORE) * FPS)
+def cut_clip(source, target, start_time):
+    """start_time부터 15초(300장)를 잘라 mp4로 만든다."""
+    start = round(start_time * FPS)
     target = Path(target)
     target.parent.mkdir(parents=True, exist_ok=True)
     filters = (

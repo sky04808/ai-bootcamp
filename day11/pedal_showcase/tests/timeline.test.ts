@@ -57,7 +57,7 @@ test('80m보다 먼 차는 그리지 않는다', () => {
 test('실제 장면의 어느 시각에서도 값이 깨지지 않는다', () => {
   const root = new URL('../public/scenes/', import.meta.url)
   const { scenes } = JSON.parse(readFileSync(new URL('index.json', root), 'utf8'))
-  assert.equal(scenes.length, 10)
+  assert.equal(scenes.length, 11)
   for (const { id } of scenes) {
     const scene: Scene = JSON.parse(readFileSync(new URL(`${id}/scene.json`, root), 'utf8'))
     const timeline = createTimeline(scene)

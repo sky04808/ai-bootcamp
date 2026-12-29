@@ -1,9 +1,28 @@
 {
   "summary": {
     "minutes": 187,
-    "events": 74
+    "events": 76
   },
   "scenes": [
+    {
+      "id": "brake-01",
+      "types": [
+        "brake"
+      ],
+      "title": "마주 오던 트럭이 내 앞을 가로질러 급브레이크",
+      "eventTime": 0.6,
+      "headline": {
+        "label": "감속도",
+        "value": -5.04,
+        "unit": "m/s²"
+      },
+      "source": {
+        "chunk": 1,
+        "route": "b0c9d2329ad1606b_2018-08-17--14-55-39",
+        "segment": 1,
+        "startSec": 0.0
+      }
+    },
     {
       "id": "cutin-02",
       "types": [
@@ -11,6 +30,7 @@
         "cutin"
       ],
       "title": "오른쪽 차로에서 빨간 차가 끼어듦",
+      "eventTime": 8.0,
       "headline": {
         "label": "차간 시간",
         "value": 0.42,
@@ -30,6 +50,7 @@
         "cutin"
       ],
       "title": "오른쪽 차로에서 검은 차가 끼어듦",
+      "eventTime": 8.0,
       "headline": {
         "label": "차간 시간",
         "value": 0.44,
@@ -49,6 +70,7 @@
         "cutin"
       ],
       "title": "왼쪽 차로에서 검은 차가 끼어듦",
+      "eventTime": 8.0,
       "headline": {
         "label": "차간 시간",
         "value": 0.63,
@@ -68,6 +90,7 @@
         "cutin"
       ],
       "title": "왼쪽 차로에서 흰 차가 끼어듦",
+      "eventTime": 8.0,
       "headline": {
         "label": "차간 시간",
         "value": 0.63,
@@ -87,6 +110,7 @@
         "cutin"
       ],
       "title": "오른쪽 차로에서 흰 차가 끼어듦",
+      "eventTime": 8.0,
       "headline": {
         "label": "차간 시간",
         "value": 0.69,
@@ -106,6 +130,7 @@
         "cutin"
       ],
       "title": "왼쪽 검은 SUV가 내 차로를 가로지름",
+      "eventTime": 8.0,
       "headline": {
         "label": "차간 시간",
         "value": 0.7,
@@ -124,6 +149,7 @@
         "close"
       ],
       "title": "왼쪽 미니밴이 들어오며 가까워짐",
+      "eventTime": 8.0,
       "headline": {
         "label": "차간 시간",
         "value": 0.34,
@@ -142,6 +168,7 @@
         "close"
       ],
       "title": "왼쪽 검은 SUV가 들어오며 가까워짐",
+      "eventTime": 8.0,
       "headline": {
         "label": "차간 시간",
         "value": 0.45,
@@ -160,6 +187,7 @@
         "close"
       ],
       "title": "앞차를 0.6초 간격으로 따라감",
+      "eventTime": 8.0,
       "headline": {
         "label": "차간 시간",
         "value": 0.6,
@@ -173,11 +201,12 @@
       }
     },
     {
-      "id": "brake-01",
+      "id": "brake-02",
       "types": [
         "brake"
       ],
       "title": "빨간불 앞에서 급하게 감속",
+      "eventTime": 8.0,
       "headline": {
         "label": "감속도",
         "value": -3.2,

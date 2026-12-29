@@ -11,13 +11,14 @@ import csv
 import json
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 
-from clean import STEP, load, load_segment
+from clean import ADDRESS, STEP, V_REL, Car, X, Y, find_lead, load, load_segment, resample, time_gap
 from clip import AFTER, BEFORE, CLIP_FRAMES, FPS, cut_clip, find_ffmpeg
-from detect import detect
+from detect import clip_start, detect
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "public/scenes"
@@ -26,6 +27,7 @@ MAX_LATE = 0.1      # 영상과 센서가 이보다 어긋나면 장면으로 �
 
 # 2026-12-29에 확정한 대표 장면. 번호는 candidates.csv와 같고, 화면에는 이 순서로 나온다
 SCENES = {
+    "brake-01": "마주 오던 트럭이 내 앞을 가로질러 급브레이크",
     "cutin-02": "오른쪽 차로에서 빨간 차가 끼어듦",
     "cutin-03": "오른쪽 차로에서 검은 차가 끼어듦",
     "cutin-05": "왼쪽 차로에서 검은 차가 끼어듦",
@@ -35,7 +37,15 @@ SCENES = {
     "close-02": "왼쪽 미니밴이 들어오며 가까워짐",
     "close-09": "왼쪽 검은 SUV가 들어오며 가까워짐",
     "close-15": "앞차를 0.6초 간격으로 따라감",
-    "brake-01": "빨간불 앞에서 급하게 감속",
+    "brake-02": "빨간불 앞에서 급하게 감속",
+}
+
+# 레이더 정리(clean.py)는 잠깐 보인 것과 거의 멈춘 것을 버린다. 옆으로 가로지르는 트럭도 그래서 빠진다.
+# 영상에서 트럭임을 확인한 기록만 원본 그대로 되살린다. (레이더 주소, 시작 초, 끝 초)
+RESTORED = {"brake-01": [(528, 0.0, 1.0), (541, 2.5, 3.1)]}
+NOTES = {
+    "brake-01": "원본 기록이 급브레이크 직전에 시작해 앞부분이 짧습니다. "
+                "레이더가 트럭을 놓친 동안에는 3D에 트럭이 나오지 않습니다.",
 }
 
 
@@ -50,10 +60,24 @@ def headline(segment, kind, index):
     return {"label": "차간 시간", "value": value(segment.thw[index]), "unit": "초"}
 
 
-def build_frames(segment, center):
-    first, last = center - round(BEFORE / STEP), center + round(AFTER / STEP)
-    if first < 0 or last >= len(segment.t):
-        raise ValueError("앞뒤가 모자라 15초를 자를 수 없음")
+def restore_car(segment, folder, pieces):
+    """정리하면서 버린 레이더 기록을 차 한 대로 되살린다. 기록이 없는 시간은 비워 둔다."""
+    can = folder / "processed_log/CAN/radar"
+    t = load(can / "t") - load(folder / "global_pose/frame_times")[0]
+    radar = load(can / "value")
+    x, y, v = (np.full(len(segment.t), np.nan) for _ in range(3))
+    for address, start, end in pieces:
+        rows = (radar[:, ADDRESS] == address) & (t >= start) & (t <= end)
+        for target, column in ((x, X), (y, Y), (v, V_REL)):
+            found = resample(t[rows], radar[rows, column], segment.t)
+            target[np.isfinite(found)] = found[np.isfinite(found)]
+    cars = [*segment.cars, Car("restored", x, y, segment.speed + v)]
+    lead, gap = find_lead(cars, len(segment.t))
+    return replace(segment, cars=cars, lead=lead, gap=gap, thw=time_gap(gap, segment.speed))
+
+
+def build_frames(segment, first):
+    last = first + round((BEFORE + AFTER) / STEP)
     frames = []
     for step, i in enumerate(range(first, last + 1)):
         lead = segment.lead[i]
@@ -80,20 +104,26 @@ def build_scene(scene_id, row, data):
     kind = scene_id.split("-")[0]
     # 이름표가 둘인 장면은 종류마다 순간이 다르다. 고른 종류의 순간을 8초에 둔다
     index = found["types"][kind]
+    start = clip_start(segment, index, found["types"])
+    if start is None:
+        raise ValueError("앞뒤가 모자라 15초를 자를 수 없음")
+    if scene_id in RESTORED:
+        segment = restore_car(segment, data / row["주행"] / row["구간"], RESTORED[scene_id])
     lead = segment.lead[index]
     return {
         "id": scene_id,
         "types": [name for name in ("brake", "close", "cutin") if name in found["types"]],
         "title": SCENES[scene_id],
         "duration": BEFORE + AFTER,
-        "eventTime": BEFORE,
+        "eventTime": round((index - start) * STEP, 1),
         "headline": headline(segment, kind, index),
         "focusId": segment.cars[lead].id if lead >= 0 else None,
         "source": {
             "chunk": CHUNK, "route": row["주행"], "segment": int(row["구간"]),
-            "startSec": round(index * STEP - BEFORE, 1),
+            "startSec": round(start * STEP, 1),
         },
-        "frames": build_frames(segment, index),
+        "note": NOTES.get(scene_id),
+        "frames": build_frames(segment, start),
     }
 
 
@@ -138,13 +168,13 @@ def main():
         write_json(folder / "scene.json", scene)
         source = data / row["주행"] / row["구간"] / "video.hevc"
         check_frames(load(source.parent / "global_pose/frame_times"), scene["source"]["startSec"])
-        cut_clip(source, folder / "video.mp4", scene["source"]["startSec"] + BEFORE)
+        cut_clip(source, folder / "video.mp4", scene["source"]["startSec"])
         subprocess.run(
-            [find_ffmpeg(), "-v", "error", "-y", "-ss", str(BEFORE), "-i", str(folder / "video.mp4"),
+            [find_ffmpeg(), "-v", "error", "-y", "-ss", str(scene["eventTime"]), "-i", str(folder / "video.mp4"),
              "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "4", str(folder / "thumb.jpg")],
             check=True,
         )
-        return {key: scene[key] for key in ("id", "types", "title", "headline", "source")}
+        return {key: scene[key] for key in ("id", "types", "title", "eventTime", "headline", "source")}
 
     with ThreadPoolExecutor(4) as pool:
         scenes = list(pool.map(export, SCENES))

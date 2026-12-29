@@ -48,8 +48,26 @@ def test_빠진_프레임이_있는_장면은_거절한다():
             export.check_frames(np.delete(full, missing), 10.0)
 
 
-def test_장면이_10개다():
-    assert len(IDS) == len(set(IDS)) == 10
+def test_되살린_차는_기록이_있는_시간에만_나온다(tmp_path):
+    folder = tmp_path / "processed_log/CAN/radar"
+    folder.mkdir(parents=True)
+    (tmp_path / "global_pose").mkdir()
+    t = np.arange(0, 60, 0.05)
+    radar = np.zeros((len(t), 7))
+    radar[:, 0], radar[:, 5] = 10.0, 7
+    for path, values in ((folder / "t", t + 50), (folder / "value", radar),
+                         (tmp_path / "global_pose/frame_times", 50 + np.arange(1200) / 20)):
+        with open(path, "wb") as file:
+            np.save(file, values)
+    before = make(cars=[(30.0, 0)])
+    after = export.restore_car(before, tmp_path, [(7, 1.0, 2.0)])
+    assert np.isfinite(after.cars[-1].x[10:21]).all()
+    assert np.isnan(after.cars[-1].x[30:]).all()
+    assert (after.gap[15], after.gap[100], after.thw[15], after.thw[100]) == (10, 30, 0.5, 1.5)
+
+
+def test_장면이_11개다():
+    assert len(IDS) == len(set(IDS)) == 11
     assert sorted(p.name for p in OUT.iterdir() if p.is_dir()) == sorted(IDS)
 
 
@@ -85,9 +103,11 @@ def test_값은_151개이고_빈_곳이_0이_아니다(scene_id):
 
 
 @pytest.mark.parametrize("scene_id", IDS)
-def test_8초가_위험_순간이다(scene_id):
+def test_eventTime이_위험_순간이다(scene_id):
     scene = read(scene_id)
-    frame = scene["frames"][80]
+    # 원본이 급브레이크 직전에 시작하는 brake-01만 8초보다 앞이다
+    assert scene["eventTime"] == (0.6 if scene_id == "brake-01" else 8)
+    frame = scene["frames"][round(scene["eventTime"] * 10)]
     kind = scene_id.split("-")[0]
     assert kind in scene["types"]
     assert scene["headline"]["value"] == frame["accel" if kind == "brake" else "thw"]

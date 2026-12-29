@@ -60,6 +60,7 @@ export function Player({ scene }: { scene: Scene }) {
           <h2>{scene.title}</h2>
           <p className="event">{eventText(scene)}</p>
           <p className="source">{sourceText(scene, scene.eventTime)}</p>
+          {scene.note && <p className="source">{scene.note}</p>}
         </div>
         <CopyLink sceneId={scene.id} />
       </div>
@@ -118,7 +119,7 @@ export function Player({ scene }: { scene: Scene }) {
             style={{ '--at': scene.eventTime / scene.duration } as React.CSSProperties}
             onClick={() => moveTo(scene.eventTime)}
           >
-            위험 순간
+            위험 신호
           </button>
         </div>
         <span className="clock">{time.toFixed(1)} / {scene.duration}초</span>

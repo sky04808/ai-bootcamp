@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from clean import Car, Segment, acceleration, find_lead
-from detect import can_clip, detect, keep_judgments, save_csv
+from detect import clip_start, detect, keep_judgments, save_csv
 
 N = 600
 
@@ -71,7 +71,21 @@ def test_근접은_1초부터이고_1_0초는_근접이_아니다():
 def test_자를_수_있는_경계():
     # 값은 0.0~59.9초에 있으므로 8.0초부터 52.9초까지만 자를 수 있다
     segment = make()
-    assert [can_clip(segment, i) for i in (79, 80, 529, 530)] == [False, True, True, False]
+    assert [clip_start(segment, i, ["close"]) for i in (79, 80, 529, 530)] == [None, 0, 449, None]
+
+
+def test_급감속은_앞이_모자라면_처음부터_자른다():
+    segment = make()
+    assert [clip_start(segment, i, ["brake"]) for i in (6, 79, 80, 529, 530)] == [0, 0, 0, 449, None]
+    assert clip_start(segment, 6, ["cutin", "brake"]) is None
+
+
+def test_급감속은_10km까지_나머지는_30km까지_찾는다():
+    for speed, expected in ((11, [["brake"]]), (9, [])):
+        segment = make(speed / 3.6)
+        segment.accel[200:210] = -4.0
+        assert kinds(segment) == expected
+    assert kinds(make(29 / 3.6, cars=[(5.0, 0)])) == []
 
 
 def judged_row(second, judgment="", number="close-01"):
