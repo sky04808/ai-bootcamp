@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Player } from './Player.tsx'
+import { DEFAULT_CODE } from './sim/custom.ts'
 import type { Scenario } from './sim/types.ts'
 
 function App() {
   const [scenarios, setScenarios] = useState<Scenario[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  // 계산식은 상황을 바꿔도 남아 있어야 하므로 여기에 둔다.
+  // draft: 편집 칸의 글, applied: 실제로 쓰는 계산식(null이면 기본 ACC)
+  const [draft, setDraft] = useState(DEFAULT_CODE)
+  const [applied, setApplied] = useState<string | null>(null)
 
   useEffect(() => {
     fetch(`${import.meta.env.BASE_URL}scenarios.json`)
@@ -45,7 +50,14 @@ function App() {
               ))}
             </nav>
             {/* 상황을 바꾸면 설정과 재생 위치를 처음으로 되돌린다 */}
-            <Player key={scenario.id} scenario={scenario} />
+            <Player
+              key={scenario.id}
+              scenario={scenario}
+              draft={draft}
+              applied={applied}
+              onDraft={setDraft}
+              onApply={setApplied}
+            />
           </>
         )}
       </main>

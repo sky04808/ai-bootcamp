@@ -1,10 +1,21 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { Editor, type Problem } from './Editor.tsx'
 import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { Graph } from './Graph.tsx'
 import { VIEWS, type View } from './scene/views.ts'
 import { basicAcc, DEFAULT_TARGET_GAP } from './sim/acc.ts'
+import { DEFAULT_CODE } from './sim/custom.ts'
 import { accOutcome, crashText, kmh, realOutcome, takeoverName } from './sim/outcome.ts'
-import { canTakeOver, simulate, STEP, takeoverIndex, TAKEOVERS, type Takeover } from './sim/simulate.ts'
+import { run } from './sim/runner.ts'
+import {
+  canTakeOver,
+  simulate,
+  STEP,
+  takeoverIndex,
+  TAKEOVERS,
+  type SimResult,
+  type Takeover,
+} from './sim/simulate.ts'
 import { buildTracks } from './sim/tracks.ts'
 import type { Scenario } from './sim/types.ts'
 import { useClock } from './useClock.ts'
@@ -37,16 +48,65 @@ function Screen({ children, hud }: { children: React.ReactNode; hud: React.React
   )
 }
 
-export function Player({ scenario }: { scenario: Scenario }) {
+type Props = {
+  scenario: Scenario
+  draft: string // 편집 칸의 글
+  applied: string | null // 실제로 쓰는 계산식. null이면 기본 ACC(슬라이더)
+  onDraft: (code: string) => void
+  onApply: (code: string | null) => void
+}
+
+export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
   const [targetGap, setTargetGap] = useState(DEFAULT_TARGET_GAP)
   const [takeover, setTakeover] = useState<Takeover>(null)
   const [view, setView] = useState<View>('side')
   const [time, setTime] = useState(0)
 
-  const result = useMemo(
+  const basic = useMemo(
     () => simulate(scenario, { targetGap, takeover, controller: basicAcc }),
     [scenario, targetGap, takeover],
   )
+  // 내 계산식은 worker에서 실행하고, 끝나면 결과를 받는다.
+  // 오류가 나면 good은 그대로 두므로 화면에는 직전에 성공한 결과가 남는다
+  const [good, setGood] = useState<{ result: SimResult; targetGap: number; takeover: Takeover } | null>(null)
+  const [problem, setProblem] = useState<Problem | null>(null)
+  useEffect(() => {
+    if (applied === null) return
+    let current = true
+    void run({ code: applied, scenario, targetGap, takeover }).then((outcome) => {
+      if (!current || outcome.kind === 'skipped') return
+      if (outcome.kind === 'ok') {
+        setGood({ result: outcome.result, targetGap, takeover })
+        setProblem(null)
+      } else if (outcome.kind === 'timeout') {
+        setProblem({ message: '계산이 1초 안에 끝나지 않아 멈췄습니다. 반복이 끝나지 않는 코드가 있는지 확인하세요.', line: null })
+      } else {
+        setProblem({ message: outcome.message, line: outcome.line })
+      }
+    })
+    return () => {
+      current = false
+    }
+  }, [applied, scenario, targetGap, takeover])
+  const editing = applied !== null
+  // 내 계산식으로 성공한 결과가 있으면 그것을, 아직 없으면 기본 ACC를 보여준다
+  const mine = editing && good !== null
+  const result = mine ? good.result : basic
+  // 화면의 결과가 지금 설정으로 계산한 것이 아닐 때 그 사실을 알린다
+  const stale = mine && (good.targetGap !== targetGap || good.takeover !== takeover)
+  let notice = `실제 운전: ${realOutcome(scenario)}. 최소 거리와 최대 감속은 ACC가 넘겨받은 뒤의 값입니다.`
+  if (editing && problem) {
+    notice = !mine
+      ? '계산식에 오류가 있어 기본 ACC의 결과를 보여 주고 있습니다.'
+      : stale
+        ? `계산식에 오류가 있어 직전에 성공한 결과를 보여 주고 있습니다. 목표 간격 ${good.targetGap.toFixed(1)}초, ${takeoverName(good.takeover)}로 계산한 값이라 지금 설정과 다릅니다.`
+        : '계산식에 오류가 있어 직전에 성공한 결과를 보여 주고 있습니다.'
+  }
+  // 계산식을 바꾸거나 기본 ACC로 돌아가면 예전 오류는 지운다
+  const applyCode = (code: string | null) => {
+    setProblem(null)
+    onApply(code)
+  }
   const tracks = useMemo(() => buildTracks(scenario, result), [scenario, result])
   const { getTime, seek, play, toggle, setRate, playing, rate } = useClock(tracks.duration)
 
@@ -77,7 +137,7 @@ export function Player({ scenario }: { scenario: Scenario }) {
   const crashed = scenario.kind === 'crash' && now.real.ended
   const limit = scenario.latestTakeover
   return (
-    <section className="player">
+    <section className={editing ? 'player editing' : 'player'}>
       <div className="head">
         <div>
           <h2>{scenario.title}</h2>
@@ -173,7 +233,31 @@ export function Player({ scenario }: { scenario: Scenario }) {
       </div>
 
       <div className="panels">
+        {editing && (
+          <Editor
+            code={draft}
+            changed={draft !== applied}
+            problem={problem}
+            onChange={onDraft}
+            onApply={() => applyCode(draft)}
+            onReset={() => {
+              onDraft(DEFAULT_CODE)
+              applyCode(DEFAULT_CODE)
+            }}
+          />
+        )}
         <div className="panel">
+          <div className="setting">
+            <span id="mode-name">ACC 계산식</span>
+            <div className="group" role="group" aria-labelledby="mode-name">
+              <button type="button" aria-pressed={!editing} onClick={() => applyCode(null)}>
+                기본 ACC
+              </button>
+              <button type="button" aria-pressed={editing} onClick={() => applyCode(draft)}>
+                계산식 고치기
+              </button>
+            </div>
+          </div>
           <label className="setting">
             <span>목표 간격</span>
             <input
@@ -214,7 +298,7 @@ export function Player({ scenario }: { scenario: Scenario }) {
         <div className="panel">
           <dl className="result">
             <div>
-              <dt>ACC 결과</dt>
+              <dt>{mine ? '내 계산식 결과' : editing ? '기본 ACC 결과' : 'ACC 결과'}</dt>
               <dd className={result.collided ? 'crash' : 'on'}>{accOutcome(result)}</dd>
             </div>
             <div>
@@ -227,7 +311,7 @@ export function Player({ scenario }: { scenario: Scenario }) {
             </div>
           </dl>
           <p className="hint">
-            실제 운전: {realOutcome(scenario)}. 최소 거리와 최대 감속은 ACC가 넘겨받은 뒤의 값입니다.
+            {notice}
           </p>
         </div>
       </div>

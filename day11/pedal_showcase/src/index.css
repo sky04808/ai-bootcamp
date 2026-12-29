@@ -358,7 +358,7 @@ input[type='range'] {
 }
 
 .key.real {
-  background: var(--other);
+  background: repeating-linear-gradient(90deg, var(--other) 0 6px, transparent 6px 9px);
 }
 
 .key.acc {
@@ -407,6 +407,7 @@ input[type='range'] {
 
 .line.real {
   stroke: var(--other);
+  stroke-dasharray: 6 4;
 }
 
 .line.acc {
@@ -510,7 +511,107 @@ input[type='range'] {
   font-variant-numeric: tabular-nums;
 }
 
+/* 계산식 편집기: 켜면 3D 화면을 낮춰 자리를 만든다 */
+.player.editing .canvas {
+  aspect-ratio: 3.7 / 1;
+}
+
+.player.editing .panels {
+  grid-template-rows: auto 1fr;
+}
+
+.editor {
+  grid-row: span 2;
+  grid-template-rows: auto 1fr auto auto;
+  gap: 8px;
+}
+
+.editor-head,
+.editor-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 12px;
+}
+
+.editor-foot {
+  align-items: center;
+}
+
+.code {
+  display: flex;
+  min-height: 170px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #070b10;
+  font: 13px/1.55 Consolas, 'D2Coding', ui-monospace, monospace;
+}
+
+.code:focus-within {
+  border-color: var(--accent);
+}
+
+.code pre {
+  flex: none;
+  width: 34px;
+  margin: 0;
+  padding: 8px 8px 8px 0;
+  overflow: hidden;
+  border-right: 1px solid var(--line);
+  color: #5d6d77;
+  font: inherit;
+  text-align: right;
+  user-select: none;
+}
+
+.code pre .bad {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.code textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  resize: none;
+  tab-size: 2;
+  white-space: pre;
+}
+
+.apply:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #04201d;
+  font-weight: 700;
+}
+
+.apply:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: #5eead4;
+}
+
+.problem {
+  min-height: 1.5em;
+  color: var(--danger);
+  font-size: 13px;
+}
+
 @media (max-width: 860px) {
+  .controls {
+    flex-wrap: wrap;
+  }
+
+  .controls > input {
+    flex-basis: 100%;
+    order: 9;
+  }
+
   .screens,
   .panels {
     grid-template-columns: 1fr;
