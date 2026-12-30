@@ -8,9 +8,17 @@ import type { Scenario } from './types.ts'
 export const DEFAULT_CODE = `// gap: 앞차와의 거리(m), speed: 내 속도(m/s)
 // leadSpeed: 앞차 속도(m/s), targetGap: 목표 간격(초)
 // 원하는 가속도(m/s²)를 돌려주세요. 음수면 브레이크입니다.
+
+// 멈췄을 때 앞차와 둘 거리(m)
+const 정지간격 = 2;
+// 간격 차이에 반응하는 세기
+const 거리반응 = 0.25;
+// 속도 차이에 반응하는 세기
+const 속도반응 = 0.9;
+
 function acc({ gap, speed, leadSpeed, targetGap }) {
-  const wanted = 2 + targetGap * speed;
-  return 0.25 * (gap - wanted) + 0.9 * (leadSpeed - speed);
+  const wanted = 정지간격 + targetGap * speed;
+  return 거리반응 * (gap - wanted) + 속도반응 * (leadSpeed - speed);
 }
 `
 

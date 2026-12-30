@@ -5,7 +5,8 @@ import { Graph } from './Graph.tsx'
 import { VIEWS, type View } from './scene/views.ts'
 import { basicAcc, DEFAULT_TARGET_GAP } from './sim/acc.ts'
 import { DEFAULT_CODE } from './sim/custom.ts'
-import { accOutcome, crashText, kmh, realOutcome, takeoverName } from './sim/outcome.ts'
+import { judge, type Mission } from './sim/missions.ts'
+import { accOutcome, crashText, isNarrow, kmh, outcomeTone, realOutcome, SAFE_GAP, takeoverName } from './sim/outcome.ts'
 import { run } from './sim/runner.ts'
 import {
   canTakeOver,
@@ -54,15 +55,22 @@ function Screen({ children, hud, banner }: ScreenProps) {
 
 type Props = {
   scenario: Scenario
+  mission: Mission | null // null이면 자유 시험
+  onPass: () => void
+  onNext: () => void
   draft: string // 편집 칸의 글
   applied: string | null // 실제로 쓰는 계산식. null이면 기본 ACC(슬라이더)
   onDraft: (code: string) => void
   onApply: (code: string | null) => void
 }
 
-export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
-  const [targetGap, setTargetGap] = useState(DEFAULT_TARGET_GAP)
-  const [takeover, setTakeover] = useState<Takeover>(null)
+export function Player({ scenario, mission, onPass, onNext, draft, applied, onDraft, onApply }: Props) {
+  const [targetGap, setTargetGap] = useState(mission?.start.targetGap ?? DEFAULT_TARGET_GAP)
+  const [takeover, setTakeover] = useState<Takeover>(mission?.start.takeover ?? null)
+  const [tries, setTries] = useState(0) // 미션에서 설정이나 계산식을 바꿔 본 횟수
+  const tried = () => setTries((count) => count + 1)
+  // 미션이 고정한 설정은 바꿀 수 없다
+  const lock = mission?.lock ?? { targetGap: false, takeover: false }
   const [view, setView] = useState<View>('side')
   const [time, setTime] = useState(0)
 
@@ -103,6 +111,9 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
   let notice =
     (scenario.kind === 'crash' ? '' : `실제 운전은 ${realOutcome(scenario).replace('충돌 피함 · ', '')}였습니다. `) +
     '최소 거리와 최대 감속은 ACC가 넘겨받은 뒤의 값입니다.'
+  if (isNarrow(result)) {
+    notice += ` 충돌은 피했지만 ${SAFE_GAP}m보다 가까이 다가가 안정적으로 피했다고 보기 어렵습니다.`
+  }
   if (editing && problem) {
     notice = !mine
       ? '계산식에 오류가 있어 기본 ACC의 결과를 보여 주고 있습니다.'
@@ -115,6 +126,16 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
     setProblem(null)
     onApply(code)
   }
+  // 미션 판정. 계산식에 오류가 있으면 화면의 결과가 지금 식의 것이 아니므로 통과로 보지 않는다
+  const blocked = editing && problem !== null
+  const verdict = useMemo(
+    () => (mission ? judge(mission, { scenario, targetGap, takeover, result }) : null),
+    [mission, scenario, targetGap, takeover, result],
+  )
+  const passed = verdict !== null && verdict.passed && !blocked
+  useEffect(() => {
+    if (passed) onPass()
+  }, [passed, onPass])
   const tracks = useMemo(() => buildTracks(scenario, result), [scenario, result])
   const { getTime, seek, play, toggle, setRate, playing, rate } = useClock(tracks.duration, tracks.start, {
     from: tracks.fastFrom,
@@ -145,6 +166,7 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
 
   // 넘겨받는 시점을 고르면 그 조금 앞에서부터 다시 재생한다
   const chooseTakeover = (next: Takeover) => {
+    tried()
     setTakeover(next)
     moveTo(Math.max(0, takeoverIndex(scenario, next) * STEP - LEAD_IN))
     play()
@@ -154,11 +176,27 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
   const crashed = scenario.kind === 'crash' && now.real.ended
   const limit = scenario.latestTakeover
   return (
-    <section className={editing ? 'player editing' : 'player'}>
+    <section className={`player${editing ? ' editing' : ''}${mission ? ' guided' : ''}`}>
       <div className="head">
         <div>
-          <h2>{scenario.title}</h2>
+          <h2>{mission ? `미션 ${mission.id}. ${mission.title}` : scenario.title}</h2>
           <p>{scenario.story}</p>
+          {mission && verdict && (
+            <div className={passed ? 'mission done' : 'mission'}>
+              <strong className="tag">{passed ? '달성' : '목표'}</strong>
+              <span>{mission.goal}</span>
+              <ul>
+                {verdict.checks.map((check) => (
+                  <li key={check.label} className={check.ok ? 'ok' : undefined}>
+                    {check.ok ? '✓' : '✗'} {check.label} <em>{check.value}</em>
+                  </li>
+                ))}
+              </ul>
+              <button type="button" onClick={onNext}>
+                {passed ? '다음으로' : '건너뛰기'}
+              </button>
+            </div>
+          )}
         </div>
         <div className="views" role="group" aria-label="3D 시점">
           {(Object.keys(VIEWS) as View[]).map((key) => (
@@ -200,7 +238,7 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
             <h3>
               ACC 운전 <small>시뮬레이션</small>
             </h3>
-            <span className={result.collided ? 'verdict crash' : 'verdict on'}>{accOutcome(result)}</span>
+            <span className={`verdict ${outcomeTone(result)}`}>{accOutcome(result)}</span>
           </div>
           <Screen
             hud={
@@ -221,7 +259,7 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
                 <strong className="banner crash">{crashText(now.acc.speed)}</strong>
               ) : (
                 // 피한 결과는 재생이 끝났을 때 알려 준다
-                time >= tracks.duration && <strong className="banner on">충돌 피함</strong>
+                time >= tracks.duration && <strong className={`banner ${outcomeTone(result)}`}>{accOutcome(result)}</strong>
               )
             }
           >
@@ -268,17 +306,21 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
           <div className="setting">
             <span id="mode-name">ACC 계산식</span>
             <div className="group" role="group" aria-labelledby="mode-name">
-              <button type="button" aria-pressed={!editing} onClick={() => applyCode(null)}>
+              <button type="button" aria-pressed={!editing} disabled={mission !== null} onClick={() => applyCode(null)}>
                 기본 ACC
               </button>
-              <button type="button" aria-pressed={editing} onClick={() => applyCode(draft)}>
+              <button type="button" aria-pressed={editing} disabled={mission !== null} onClick={() => applyCode(draft)}>
                 계산식 고치기
               </button>
             </div>
             <p className="hint">
-              {editing
-                ? '오른쪽 코드를 직접 고칩니다. 고치지 않으면 기본 ACC와 같습니다.'
-                : '기본 ACC는 비교 기준으로 넣어 둔 단순한 식입니다. 실제 차의 ACC가 아닙니다.'}
+              {mission
+                ? mission.code
+                  ? '오른쪽 코드를 고쳐서 풉니다. 목표 간격과 시점은 고정입니다.'
+                  : '미션 1~4는 기본 ACC로 풉니다. 계산식은 미션 5와 자유 시험에서 고칩니다.'
+                : editing
+                  ? '오른쪽 코드를 직접 고칩니다. 고치지 않으면 기본 ACC와 같습니다.'
+                  : '기본 ACC는 비교 기준으로 넣어 둔 단순한 식입니다. 실제 차의 ACC가 아닙니다.'}
             </p>
           </div>
           <div className="setting">
@@ -291,8 +333,12 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
               max={2.5}
               step={0.1}
               value={targetGap}
+              disabled={lock.targetGap}
               aria-valuetext={`${targetGap.toFixed(1)}초`}
               onChange={(event) => setTargetGap(Number(event.target.value))}
+              // 끌다가 놓았을 때 한 번 해 본 것으로 센다
+              onPointerUp={tried}
+              onKeyUp={tried}
             />
             <strong>{targetGap.toFixed(1)}초</strong>
             <p className="hint" id="gap-hint">
@@ -307,7 +353,7 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
                   type="button"
                   key={String(value)}
                   aria-pressed={takeover === value}
-                  disabled={!canTakeOver(scenario, value)}
+                  disabled={lock.takeover || !canTakeOver(scenario, value)}
                   onClick={() => chooseTakeover(value)}
                 >
                   {takeoverName(value)}
@@ -316,6 +362,7 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
             </div>
           </div>
           <p className="hint">
+            {lock.takeover && `이 미션에서는 넘겨받는 시점을 바꿀 수 없습니다(${takeoverName(takeover)} 고정). `}
             운전을 사람에게서 ACC로 넘기는 순간입니다. {scenario.kind === 'crash' ? '실제 충돌' : '실제로 가장 가까웠던 순간'}의
             몇 초 전인지 고릅니다.
             {limit !== null &&
@@ -334,7 +381,7 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
             </div>
             <div>
               <dt>{mine ? '내 계산식 결과' : editing ? '기본 ACC 결과' : 'ACC 결과'}</dt>
-              <dd className={result.collided ? 'crash' : 'on'}>{accOutcome(result)}</dd>
+              <dd className={outcomeTone(result) || undefined}>{accOutcome(result)}</dd>
             </div>
             <div>
               <dt>최소 거리</dt>
@@ -348,6 +395,16 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
           <p className="hint">
             {notice}
           </p>
+          {/* 미션의 달성과 힌트. 결과 옆에 두어 화면이 길어지지 않게 한다. 바뀔 때 읽어 준다 */}
+          {mission && (
+            <p className={passed ? 'coach on' : 'coach'} role="status">
+              {passed
+                ? `달성했습니다. ${mission.learn}`
+                : blocked
+                  ? '계산식의 오류를 먼저 고쳐 주세요.'
+                  : tries >= 2 && `힌트: ${mission.hint}`}
+            </p>
+          )}
         </div>
       </div>
       {/* 편집기는 오른쪽에 세로로 길게 둔다. 코드를 고치면서 3D와 그래프를 함께 본다 */}
@@ -357,7 +414,10 @@ export function Player({ scenario, draft, applied, onDraft, onApply }: Props) {
           changed={draft !== applied}
           problem={problem}
           onChange={onDraft}
-          onApply={() => applyCode(draft)}
+          onApply={() => {
+            tried()
+            applyCode(draft)
+          }}
           onReset={() => {
             onDraft(DEFAULT_CODE)
             applyCode(DEFAULT_CODE)
