@@ -316,10 +316,10 @@ export function Player({ scenario, mission, onPass, onNext, draft, applied, onDr
             <p className="hint">
               {mission
                 ? mission.code
-                  ? '오른쪽 코드를 고쳐서 풉니다. 목표 간격과 시점은 고정입니다.'
+                  ? '"내 계산식" 칸의 코드를 고쳐서 풉니다. 목표 간격과 시점은 고정입니다.'
                   : '미션 1~4는 기본 ACC로 풉니다. 계산식은 미션 5와 자유 시험에서 고칩니다.'
                 : editing
-                  ? '오른쪽 코드를 직접 고칩니다. 고치지 않으면 기본 ACC와 같습니다.'
+                  ? '"내 계산식" 칸의 코드를 직접 고칩니다. 고치지 않으면 기본 ACC와 같습니다.'
                   : '기본 ACC는 비교 기준으로 넣어 둔 단순한 식입니다. 실제 차의 ACC가 아닙니다.'}
             </p>
           </div>
@@ -407,7 +407,7 @@ export function Player({ scenario, mission, onPass, onNext, draft, applied, onDr
           )}
         </div>
       </div>
-      {/* 편집기는 오른쪽에 세로로 길게 둔다. 코드를 고치면서 3D와 그래프를 함께 본다 */}
+      {/* 편집기는 넓은 화면에서는 오른쪽에 세로로 길게, 좁은 화면에서는 아래에 둔다 (index.css) */}
       {editing && (
         <Editor
           code={draft}

@@ -124,6 +124,12 @@ input[type='range'] {
   text-align: left;
 }
 
+/* 자유 시험과 미션을 오가는 칸. 오른쪽 끝에 떼어 둔다 */
+.tabs .switch {
+  margin-left: auto;
+  border-color: var(--accent);
+}
+
 .tabs button[aria-current='true'] {
   border-color: var(--accent);
   background: #12292b;
@@ -484,8 +490,9 @@ input[type='range'] {
 
 .setting {
   display: flex;
+  flex-wrap: wrap; /* 자리가 모자라면 설명이 아랫줄로 내려간다 */
   align-items: center;
-  gap: 12px;
+  gap: 6px 12px;
 }
 
 .setting > span {
@@ -503,9 +510,10 @@ input[type='range'] {
   width: 3em;
 }
 
-/* 조작부 옆의 한 줄 설명. 자리가 모자라면 줄어들며 줄바꿈한다 */
+/* 조작부 옆의 한 줄 설명. 옆자리가 240px보다 좁으면 통째로 아랫줄로 내려간다.
+   좁은 칸에 끼어 한 단어씩 줄바꿈되는 것을 막는다 */
 .setting > .hint {
-  flex: 1 1 0;
+  flex: 1 1 240px;
   min-width: 0;
 }
 
@@ -574,28 +582,49 @@ input[type='range'] {
   font-variant-numeric: tabular-nums;
 }
 
-/* 계산식 편집기: 켜면 오른쪽에 세로 칸을 만들고, 나머지는 왼쪽으로 모은다 */
-.player.editing {
-  grid-template-columns: minmax(0, 1fr) clamp(400px, 30vw, 560px);
-  column-gap: 12px;
+/* 계산식 편집기: 화면이 1600px 이상이면 오른쪽에 세로 칸을 만들고, 나머지는 왼쪽으로 모은다.
+   코드를 고치면서 3D와 그래프를 함께 볼 수 있다.
+   그보다 좁으면 오른쪽 칸이 설정 칸을 누르므로, 편집기를 설정과 결과 아래에 둔다 */
+@media (min-width: 1600px) {
+  .player.editing {
+    grid-template-columns: minmax(0, 1fr) clamp(400px, 30vw, 560px);
+    column-gap: 12px;
+  }
+
+  .player.editing > * {
+    grid-column: 1;
+  }
+
+  .player.editing > .head {
+    grid-column: 1 / -1;
+  }
+
+  /* 설정 칸을 넓혀 버튼과 설명이 한 줄에 들어가게 한다 */
+  .player.editing .panels {
+    grid-template-columns: 1.7fr 1fr;
+  }
+
+  .player.editing > .editor {
+    grid-row: 2 / span 4;
+    grid-column: 2;
+  }
+
+  /* 결과 칸이 좁아서 글자를 조금 줄여 한 줄에 담는다 */
+  .player.editing .result {
+    column-gap: 18px;
+  }
+
+  .player.editing .result dd,
+  .player.editing .versus {
+    font-size: 21px;
+  }
 }
 
-.player.editing > * {
-  grid-column: 1;
-}
-
-.player.editing > .head {
-  grid-column: 1 / -1;
-}
-
-/* 설정 칸을 넓혀 버튼과 설명이 한 줄에 들어가게 한다 */
-.player.editing .panels {
-  grid-template-columns: 1.7fr 1fr;
-}
-
-.player.editing > .editor {
-  grid-row: 2 / span 4;
-  grid-column: 2;
+/* 아래에 둘 때는 처음 계산식 16줄이 스크롤 없이 보이는 높이로 한다 */
+@media (max-width: 1599.98px) {
+  .player.editing .code {
+    height: 350px;
+  }
 }
 
 .editor {
@@ -703,16 +732,6 @@ input[type='range'] {
   .head {
     display: grid;
   }
-}
-
-/* 편집 화면은 결과 칸이 좁아서 글자를 조금 줄여 한 줄에 담는다 */
-.player.editing .result {
-  column-gap: 18px;
-}
-
-.player.editing .result dd,
-.player.editing .versus {
-  font-size: 21px;
 }
 
 /* 미션의 목표와 지금 상태 */
