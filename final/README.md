@@ -1,10 +1,10 @@
-# day11 (12/29~): 되감기
+# final (12/29~): 되감기
 
 **실제 추돌 위기로 ACC를 시험하는 시뮬레이션 시험장**입니다. 최종 프로젝트이고, 2027-01-06에 발표합니다.
 
 - 사이트: https://ai-bootcamp-roan.vercel.app/
-- 코드: [pedal_showcase](pedal_showcase/)
-- 기획서: [기획서.md](pedal_showcase/기획서.md)
+- 코드: [acc_rewind](acc_rewind/)
+- 기획서: [기획서.md](acc_rewind/기획서.md)
 
 ![기본 화면](캡처/1_기본화면.png)
 
@@ -71,7 +71,7 @@
 ## 데이터
 
 - 출처: Custer, K. (2018). *100-Car Data*. VTTI. https://doi.org/10.15787/VTT1/CEU6RB (CC0 1.0)
-- 원본 파일은 용량이 커서 올리지 않았습니다(`raw/`, `.gitignore`). 전처리 결과인 [scenarios.json](pedal_showcase/public/scenarios.json)만 올렸습니다.
+- 원본 파일은 용량이 커서 올리지 않았습니다(`raw/`, `.gitignore`). 전처리 결과인 [scenarios.json](acc_rewind/public/scenarios.json)만 올렸습니다.
 - 원본에는 영상이 없습니다. 그래서 두 화면 모두 측정된 거리와 속도로 3D를 그립니다.
 
 ## 한계
@@ -89,7 +89,7 @@
 ## 폴더 구성
 
 ```
-pedal_showcase/
+acc_rewind/
   기획서.md              기준 문서
   pipeline/build.py      전처리 (Python, 추가 패키지 없음)
   pipeline/tests/        전처리 테스트
@@ -112,7 +112,7 @@ pedal_showcase/
 ## 실행
 
 ```bash
-cd day11/pedal_showcase
+cd final/acc_rewind
 npm install
 npm run dev      # 개발 서버
 npm test         # 계산 테스트 56개
