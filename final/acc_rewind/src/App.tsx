@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Player } from './Player.tsx'
+import { useEffect, useRef, useState } from 'react'
+import { Player, type Shown } from './Player.tsx'
 import { DEFAULT_CODE } from './sim/custom.ts'
 import { MISSIONS } from './sim/missions.ts'
 import type { Scenario } from './sim/types.ts'
@@ -30,12 +30,40 @@ function App() {
   const [done, setDone] = useState<number[]>([]) // 달성한 미션
   const [opened, setOpened] = useState(readOpened)
 
+  const [shown, setShown] = useState<Shown>({ more: false, graph: false })
+  // 상황 목록은 눌렀을 때만 펼친다. 바깥을 누르거나 Esc를 누르면 닫는다
+  const [picking, setPicking] = useState(false)
+  const picker = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!picking) return
+    const onPointer = (event: PointerEvent) => {
+      if (!picker.current?.contains(event.target as Node)) setPicking(false)
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPicking(false)
+    }
+    window.addEventListener('pointerdown', onPointer)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('pointerdown', onPointer)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [picking])
+  const pick = (id: string) => {
+    setSelectedId(id)
+    setPicking(false)
+  }
+
   const mission = MISSIONS.find((item) => item.id === mode) ?? null
   const choose = (next: Mode) => {
     setMode(next)
     // 미션 5는 계산식으로, 미션 1~4는 기본 ACC로 푼다. 자유 시험은 쓰던 대로 둔다
     const target = MISSIONS.find((item) => item.id === next)
-    if (!target) return
+    if (!target) {
+      // 계산식을 고치던 채로 자유 시험에 오면, 기본 ACC로 되돌리는 버튼이 보이게 설정을 펼쳐 둔다
+      if (applied !== null) setShown((old) => ({ ...old, more: true }))
+      return
+    }
     setApplied(target.code ? draft : null)
     setOpened(true)
     try {
@@ -89,19 +117,57 @@ function App() {
             )}
             {!mission && (
               <nav className="tabs" aria-label="상황 고르기">
-                {scenarios.map((item) => (
+                {/* 긴 이름 7개를 늘어놓지 않고, 고른 상황만 보여 준다. 화살표로 앞뒤 상황으로 넘어갈 수 있다 */}
+                <div className="picker" ref={picker}>
                   <button
                     type="button"
-                    key={item.id}
-                    aria-current={item.id === scenario.id}
-                    onClick={() => setSelectedId(item.id)}
+                    className="picked"
+                    aria-haspopup="true"
+                    aria-expanded={picking}
+                    onClick={() => setPicking(!picking)}
                   >
-                    <span className={item.kind === 'crash' ? 'kind crash' : 'kind'}>
-                      {item.kind === 'crash' ? '충돌' : '충돌할 뻔함'}
+                    <span className={scenario.kind === 'crash' ? 'kind crash' : 'kind'}>
+                      {scenario.kind === 'crash' ? '충돌' : '충돌할 뻔함'}
                     </span>
-                    {item.title}
+                    {scenario.title}
+                    <span className="count">
+                      {scenarios.indexOf(scenario) + 1} / {scenarios.length}
+                    </span>
+                    <span aria-hidden="true">▾</span>
                   </button>
-                ))}
+                  {[-1, 1].map((step) => {
+                    const next = scenarios[scenarios.indexOf(scenario) + step]
+                    return (
+                      <button
+                        type="button"
+                        key={step}
+                        aria-label={step < 0 ? '앞 상황' : '다음 상황'}
+                        disabled={!next}
+                        onClick={() => next && pick(next.id)}
+                      >
+                        {step < 0 ? '‹' : '›'}
+                      </button>
+                    )
+                  })}
+                  {picking && (
+                    <ul className="picker-list">
+                      {scenarios.map((item) => (
+                        <li key={item.id}>
+                          <button
+                            type="button"
+                            className={item.id === scenario.id ? 'here' : undefined}
+                            onClick={() => pick(item.id)}
+                          >
+                            <span className={item.kind === 'crash' ? 'kind crash' : 'kind'}>
+                              {item.kind === 'crash' ? '충돌' : '충돌할 뻔함'}
+                            </span>
+                            {item.title}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
                 {/* 미션 칸. 아직 달성하지 않은 첫 미션으로 들어간다 */}
                 <button
                   type="button"
@@ -122,6 +188,8 @@ function App() {
               key={`${mode}-${scenario.id}`}
               scenario={scenario}
               mission={mission}
+              shown={shown}
+              onShown={setShown}
               onPass={() => mission && pass(mission.id)}
               // 못 풀어도 다음으로 갈 수 있다. 마지막 미션 다음은 자유 시험이다
               onNext={() => mission && choose(mission.id < MISSIONS.length ? mission.id + 1 : 'free')}
@@ -138,8 +206,8 @@ function App() {
           <strong>실제 기록을 단순화한 시뮬레이션입니다. 실제 차량의 안전 성능을 뜻하지 않습니다.</strong>
         </p>
         <p>
-          도로와 차, 길가 풍경은 참고용입니다. 데이터:{' '}
-          <a href="https://doi.org/10.15787/VTT1/CEU6RB">100-Car Data</a> (VTTI, CC0 1.0)
+          도로와 차, 길가 풍경은 참고용입니다. 데이터: <a href="https://doi.org/10.15787/VTT1/CEU6RB">100-Car Data</a>{' '}
+          (VTTI, CC0 1.0)
         </p>
       </footer>
     </>

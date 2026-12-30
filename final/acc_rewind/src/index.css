@@ -526,7 +526,7 @@ footer strong {
 
 /* 거리 그래프와 재생 막대를 한 면에 둔다 */
 .timeline,
-.panels,
+.panel,
 .editor {
   border-radius: var(--radius);
   background: var(--surface);
@@ -720,27 +720,12 @@ footer strong {
 }
 
 /* 설정과 결과를 한 면에 나란히 둔다 */
-.panels {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-
-@media (min-width: 1600px) {
-  .panels {
-    grid-template-columns: 1.5fr 1fr;
-  }
-}
-
 .panel {
   position: relative;
   display: grid;
   align-content: start;
   gap: 10px;
   padding: 14px 18px;
-}
-
-.panels > .panel + .panel {
-  border-left: 1px solid var(--line);
 }
 
 .setting {
@@ -797,7 +782,7 @@ footer strong {
   position: absolute;
   z-index: 4;
   right: 14px;
-  bottom: calc(100% - 52px + 44px);
+  bottom: calc(100% + 8px);
   left: 14px;
   display: grid;
   grid-template-columns: max-content 1fr;
@@ -818,44 +803,6 @@ footer strong {
 .help dd {
   margin: 0;
   color: var(--muted);
-}
-
-/* 결과 */
-.result {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: start;
-  gap: 6px 26px;
-  margin: 0;
-}
-
-.result dt {
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.result dd {
-  margin: 0;
-  font-size: 30px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.03em;
-  line-height: 1.25;
-}
-
-.result dd.sub {
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0;
-}
-
-.versus {
-  align-self: end;
-  color: var(--muted);
-  font-size: 24px;
-  line-height: 1.55;
 }
 
 /* 달성했을 때 배운 것, 또는 힌트 */
@@ -996,16 +943,6 @@ footer strong {
     grid-row: 2 / span 3;
     grid-column: 2;
   }
-
-  /* 결과 칸이 좁아서 글자를 조금 줄여 한 줄에 담는다 */
-  .player.editing .result {
-    column-gap: 16px;
-  }
-
-  .player.editing .result dd,
-  .player.editing .versus {
-    font-size: 21px;
-  }
 }
 
 /* 아래에 둘 때는 처음 계산식 16줄이 스크롤 없이 보이는 높이로 한다 */
@@ -1125,4 +1062,132 @@ footer strong {
   .head {
     display: grid;
   }
+}
+
+/* ── 한 번에 하나만: 결론은 크게, 나머지는 눌러야 나온다 ── */
+
+/* 결론 한 문장. 화면에서 가장 큰 글씨다 */
+.head .headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+
+.headline strong {
+  color: var(--text);
+  font-size: 38px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.headline strong.crash {
+  color: var(--danger);
+}
+
+.headline strong.on {
+  color: var(--safe);
+}
+
+.headline strong.warn {
+  color: var(--warn);
+}
+
+.headline small {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.headline .arrow {
+  margin: 0 6px;
+  font-size: 26px;
+}
+
+/* 미션에서는 미션의 이름이 제목이므로 결론은 작게 쓴다 */
+p.headline {
+  font-size: 15px;
+}
+
+p.headline strong {
+  font-size: 22px;
+}
+
+p.headline .arrow {
+  font-size: 18px;
+}
+
+/* 계기판의 덜 중요한 숫자 */
+.dial.small strong {
+  min-width: 0;
+  font-size: 18px;
+}
+
+/* 상황 고르기: 고른 상황 하나만 보이고, 누르면 목록이 열린다 */
+.picker {
+  position: relative;
+  display: flex;
+  gap: 6px;
+}
+
+.tabs .picked {
+  background: var(--raised);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.picked .count {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.picker-list {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  left: 0;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--hover);
+  border-radius: var(--radius);
+  background: var(--raised);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.6);
+  list-style: none;
+}
+
+.tabs .picker-list button {
+  width: 100%;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+}
+
+.tabs .picker-list button:hover,
+.tabs .picker-list button.here {
+  background: var(--hover);
+}
+
+/* 설정 줄의 오른쪽 끝: 더 바꿔 보기 */
+.setting .actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.more {
+  display: grid;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
 }
