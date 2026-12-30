@@ -125,7 +125,7 @@ export const MISSIONS: Mission[] = [
     scenarioId: '8475',
     goal: '최소 거리 3.5m 이상, 끝났을 때 앞차와 10m 이내',
     learn: '숫자 하나로 ACC의 성격이 바뀝니다. 정지간격, 거리반응, 속도반응 가운데 다른 숫자를 바꿔도 통과할 수 있습니다.',
-    hint: '오른쪽 코드에서 정지간격의 숫자를 키운 뒤 "적용"을 눌러 보세요.',
+    hint: '"내 계산식" 칸에서 정지간격의 숫자를 키운 뒤 "적용"을 눌러 보세요.',
     // 슬라이더만 움직여 통과하는 것을 막는다
     start: { targetGap: DEFAULT_TARGET_GAP, takeover: null },
     code: true,

@@ -15,7 +15,7 @@ function App() {
   // draft: 편집 칸의 글, applied: 실제로 쓰는 계산식(null이면 기본 ACC)
   const [draft, setDraft] = useState(DEFAULT_CODE)
   const [applied, setApplied] = useState<string | null>(null)
-  const [mode, setMode] = useState<Mode>(1)
+  const [mode, setMode] = useState<Mode>('free') // 첫 화면은 자유 시험이다. 미션 칸을 누르면 미션으로 들어간다
   const [done, setDone] = useState<number[]>([]) // 달성한 미션
 
   const mission = MISSIONS.find((item) => item.id === mode) ?? null
@@ -51,20 +51,23 @@ function App() {
         {!failed && !scenarios && <p role="status">상황 불러오는 중</p>}
         {scenarios && scenario && (
           <>
-            <nav className="tabs" aria-label="미션 고르기">
-              {MISSIONS.map((item) => (
-                <button type="button" key={item.id} aria-current={item.id === mode} onClick={() => choose(item.id)}>
-                  <span className={done.includes(item.id) ? 'kind on' : 'kind'}>
-                    미션 {item.id}
-                    {done.includes(item.id) && ' · 달성'}
-                  </span>
-                  {item.name}
+            {mission && (
+              <nav className="tabs" aria-label="미션 고르기">
+                {MISSIONS.map((item) => (
+                  <button type="button" key={item.id} aria-current={item.id === mode} onClick={() => choose(item.id)}>
+                    <span className={done.includes(item.id) ? 'kind on' : 'kind'}>
+                      미션 {item.id}
+                      {done.includes(item.id) && ' · 달성'}
+                    </span>
+                    {item.name}
+                  </button>
+                ))}
+                <button type="button" className="switch" onClick={() => choose('free')}>
+                  <span className="kind">미션 끝내기</span>
+                  자유 시험으로
                 </button>
-              ))}
-              <button type="button" aria-current={mode === 'free'} onClick={() => choose('free')}>
-                자유 시험
-              </button>
-            </nav>
+              </nav>
+            )}
             {!mission && (
               <nav className="tabs" aria-label="상황 고르기">
                 {scenarios.map((item) => (
@@ -80,6 +83,17 @@ function App() {
                     {item.title}
                   </button>
                 ))}
+                {/* 미션 칸. 아직 달성하지 않은 첫 미션으로 들어간다 */}
+                <button
+                  type="button"
+                  className="switch"
+                  onClick={() => choose(MISSIONS.find((item) => !done.includes(item.id))?.id ?? 1)}
+                >
+                  <span className="kind on">
+                    미션 {MISSIONS.length}개{done.length > 0 && ` · ${done.length}개 달성`}
+                  </span>
+                  미션 해 보기
+                </button>
               </nav>
             )}
             {/* 미션이나 상황을 바꾸면 설정과 재생 위치를 처음으로 되돌린다 */}
