@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Player } from './Player.tsx'
 import { DEFAULT_CODE } from './sim/custom.ts'
+import { MISSIONS } from './sim/missions.ts'
 import type { Scenario } from './sim/types.ts'
+
+// 미션 번호 또는 자유 시험
+type Mode = number | 'free'
 
 function App() {
   const [scenarios, setScenarios] = useState<Scenario[] | null>(null)
@@ -11,6 +15,17 @@ function App() {
   // draft: 편집 칸의 글, applied: 실제로 쓰는 계산식(null이면 기본 ACC)
   const [draft, setDraft] = useState(DEFAULT_CODE)
   const [applied, setApplied] = useState<string | null>(null)
+  const [mode, setMode] = useState<Mode>(1)
+  const [done, setDone] = useState<number[]>([]) // 달성한 미션
+
+  const mission = MISSIONS.find((item) => item.id === mode) ?? null
+  const choose = (next: Mode) => {
+    setMode(next)
+    // 미션 5는 계산식으로, 미션 1~4는 기본 ACC로 푼다. 자유 시험은 쓰던 대로 둔다
+    const target = MISSIONS.find((item) => item.id === next)
+    if (target) setApplied(target.code ? draft : null)
+  }
+  const pass = (id: number) => setDone((old) => (old.includes(id) ? old : [...old, id]))
 
   useEffect(() => {
     fetch(`${import.meta.env.BASE_URL}scenarios.json`)
@@ -22,7 +37,9 @@ function App() {
       .catch(() => setFailed(true))
   }, [])
 
-  const scenario = scenarios?.find((item) => item.id === selectedId) ?? scenarios?.[0]
+  const scenario = mission
+    ? scenarios?.find((item) => item.id === mission.scenarioId)
+    : (scenarios?.find((item) => item.id === selectedId) ?? scenarios?.[0])
   return (
     <>
       <header className="top">
@@ -34,25 +51,45 @@ function App() {
         {!failed && !scenarios && <p role="status">상황 불러오는 중</p>}
         {scenarios && scenario && (
           <>
-            <nav className="tabs" aria-label="상황 고르기">
-              {scenarios.map((item) => (
-                <button
-                  type="button"
-                  key={item.id}
-                  aria-current={item.id === scenario.id}
-                  onClick={() => setSelectedId(item.id)}
-                >
-                  <span className={item.kind === 'crash' ? 'kind crash' : 'kind'}>
-                    {item.kind === 'crash' ? '충돌' : '충돌할 뻔함'}
+            <nav className="tabs" aria-label="미션 고르기">
+              {MISSIONS.map((item) => (
+                <button type="button" key={item.id} aria-current={item.id === mode} onClick={() => choose(item.id)}>
+                  <span className={done.includes(item.id) ? 'kind on' : 'kind'}>
+                    미션 {item.id}
+                    {done.includes(item.id) && ' · 달성'}
                   </span>
-                  {item.title}
+                  {item.name}
                 </button>
               ))}
+              <button type="button" aria-current={mode === 'free'} onClick={() => choose('free')}>
+                자유 시험
+              </button>
             </nav>
-            {/* 상황을 바꾸면 설정과 재생 위치를 처음으로 되돌린다 */}
+            {!mission && (
+              <nav className="tabs" aria-label="상황 고르기">
+                {scenarios.map((item) => (
+                  <button
+                    type="button"
+                    key={item.id}
+                    aria-current={item.id === scenario.id}
+                    onClick={() => setSelectedId(item.id)}
+                  >
+                    <span className={item.kind === 'crash' ? 'kind crash' : 'kind'}>
+                      {item.kind === 'crash' ? '충돌' : '충돌할 뻔함'}
+                    </span>
+                    {item.title}
+                  </button>
+                ))}
+              </nav>
+            )}
+            {/* 미션이나 상황을 바꾸면 설정과 재생 위치를 처음으로 되돌린다 */}
             <Player
-              key={scenario.id}
+              key={`${mode}-${scenario.id}`}
               scenario={scenario}
+              mission={mission}
+              onPass={() => mission && pass(mission.id)}
+              // 못 풀어도 다음으로 갈 수 있다. 마지막 미션 다음은 자유 시험이다
+              onNext={() => mission && choose(mission.id < MISSIONS.length ? mission.id + 1 : 'free')}
               draft={draft}
               applied={applied}
               onDraft={setDraft}

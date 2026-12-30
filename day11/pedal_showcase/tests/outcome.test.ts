@@ -15,6 +15,8 @@ const run = (id: string, targetGap: number, takeover: number | null) =>
 
 test('ACC 결과를 글로 쓴다', () => {
   assert.equal(run('8676', 1.5, null), '충돌 피함')
+  assert.equal(run('8676', 1.5, 1.5), '충돌 피함') // 2.2m
+  assert.equal(run('8676', 1.5, 1), '아슬아슬하게 피함') // 0.4m. 2m보다 가깝다
   assert.equal(run('8676', 1.0, 0.5), '충돌 13km/h')
   // 거의 멈춘 채 닿으면 0km/h 대신 말로 쓴다
   assert.equal(run('8657', 1.0, 0.5), '아주 느리게 닿음')

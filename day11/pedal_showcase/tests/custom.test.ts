@@ -41,7 +41,7 @@ test('미션 5: 기본 식과 return -3.5는 실패하고, 정지 간격을 4로
   assert.equal(passed(DEFAULT_CODE), false)
   assert.equal(result(DEFAULT_CODE).minGap.toFixed(1), '2.9')
   assert.equal(passed('function acc() { return -3.5 }'), false)
-  const wider = DEFAULT_CODE.replace('2 + targetGap', '4 + targetGap')
+  const wider = DEFAULT_CODE.replace('정지간격 = 2', '정지간격 = 4')
   assert.notEqual(wider, DEFAULT_CODE)
   assert.equal(passed(wider), true)
   assert.equal(result(wider).minGap.toFixed(1), '4.9')
