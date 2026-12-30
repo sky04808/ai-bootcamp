@@ -13,7 +13,7 @@ import {
   type MeshStandardMaterial,
   type PerspectiveCamera,
 } from 'three'
-import { CAR_LENGTH, CAR_WIDTH, type Tracks } from '../sim/tracks.ts'
+import { CAR_LENGTH, CAR_WIDTH, gapShown, type Tracks } from '../sim/tracks.ts'
 import type { View } from './views.ts'
 
 // 위치: 앞쪽이 x, 위가 y. 내 차로의 가운데가 z = 0이고, 카메라 쪽이 +z다
@@ -27,11 +27,11 @@ const WHEEL = 0.33
 const MIN_SPAN = 9 // 두 차가 붙어 있어도 이만큼(m)은 보여준다
 const MAX_SPAN = 600 // 두 차가 이만큼(m) 떨어질 때까지는 한 화면에 담는다
 const MARGIN = 5 // 양옆에 남기는 여백(m)
-const FOG = '#2c3148' // index.css의 하늘 아래쪽 색과 같아야 한다
+const FOG = '#d98f6e' // index.css의 하늘 아래쪽 색(--haze)과 같아야 한다
 
-const COLORS = { me: '#3b82f6', lead: '#d5dde3' }
+const COLORS = { me: '#2f7bff', lead: '#f1f3f6' }
 // 거리가 가까울수록 눈에 띄는 색
-const gapColor = (gap: number) => (gap < 5 ? '#ff5d52' : gap < 10 ? '#fbbf24' : '#2dd4bf')
+const gapColor = (gap: number) => (gap < 5 ? '#ff5a4f' : gap < 10 ? '#ffb547' : '#3ddc97')
 // 움직임을 줄이도록 설정한 사람에게는 흔들림과 번쩍임을 끈다
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -196,9 +196,24 @@ const tree = (side: number) => (n: number, x: number): Spot => {
 }
 const FAR_TREES = scenery(7, tree(-1))
 const NEAR_TREES = scenery(7, tree(1))
-const BUILDINGS = scenery(6, (n, x) => {
+const PER_BLOCK = 6 // 무늬 하나에 서는 건물 수
+const BUILDINGS = scenery(PER_BLOCK, (n, x) => {
   const height = 7 + noise(n + 80) * 24
   return [x, height / 2, -45 - noise(n + 100) * 30, 7 + noise(n + 120) * 7, height, 10]
+})
+// 불 켜진 창. 건물의 카메라 쪽 벽에 드문드문 붙인다. 무늬마다 같은 창이 켜져야 도로를 옮겨도 깜빡이지 않는다
+const WINDOWS: Spot[] = BUILDINGS.flatMap(([x, , z, width = 1, height = 1], i) => {
+  const n = i % PER_BLOCK
+  const columns = Math.max(1, Math.floor(width / 2.4))
+  const rows = Math.floor((height - 2) / 3)
+  const spots: Spot[] = []
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      if (noise(n * 31 + row * 7 + column * 13 + 200) < 0.62) continue
+      spots.push([x - width / 2 + ((column + 0.5) * width) / columns, 2.5 + row * 3, z + 5.05])
+    }
+  }
+  return spots
 })
 
 type RoadProps = { group: React.RefObject<Group | null>; nearRail: React.RefObject<Group | null> }
@@ -213,7 +228,7 @@ function Road({ group, nearRail }: RoadProps) {
   const trees = (at: Spot[]) => (
     <Repeat at={at}>
       <coneGeometry args={[1, 1, 6]} />
-      <meshStandardMaterial color="#1c3a2a" roughness={1} flatShading />
+      <meshStandardMaterial color="#16302d" roughness={1} flatShading />
     </Repeat>
   )
   const posts = (at: Spot[]) => (
@@ -226,11 +241,11 @@ function Road({ group, nearRail }: RoadProps) {
     <group ref={group}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.03, 0]}>
         <planeGeometry args={[3000, 3000]} />
-        <meshStandardMaterial color="#1c2726" roughness={1} />
+        <meshStandardMaterial color="#1b1a2a" roughness={1} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[ROAD_LENGTH, EDGE * 2]} />
-        <meshStandardMaterial color="#313a44" roughness={0.9} />
+        <meshStandardMaterial color="#2b2c3a" roughness={0.85} />
       </mesh>
       <Repeat at={DASHES}>
         <boxGeometry args={[3, 0.01, 0.15]} />
@@ -251,9 +266,14 @@ function Road({ group, nearRail }: RoadProps) {
         {trees(NEAR_TREES)}
       </group>
       {trees(FAR_TREES)}
+      {/* 건물은 노을을 등진 그림자로 보이게 어둡게 둔다 */}
       <Repeat at={BUILDINGS}>
         <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color="#1d2439" roughness={1} />
+        <meshStandardMaterial color="#1a1530" roughness={1} />
+      </Repeat>
+      <Repeat at={WINDOWS}>
+        <boxGeometry args={[0.9, 1.3, 0.05]} />
+        <meshBasicMaterial color="#ffd08a" />
       </Repeat>
       <Repeat at={POLES}>
         <boxGeometry args={[0.16, 7, 0.16]} />
@@ -303,10 +323,10 @@ function World({ tracks, side, view, getTime, paint }: Props & { paint: (overlay
     fog.far = fog.near + 275
 
     if (view === 'side') {
-      // 낮은 눈높이에서 본다. 도로가 화면 아래쪽에 놓이고 위에는 길가 풍경이 보인다
+      // 조금 위에서 비스듬히 내려다본다. 도로가 화면의 아래쪽 절반을 채우고 위에는 길가 풍경이 보인다
       camera.up.set(0, 1, 0)
-      camera.position.set(center, 1.3 + distance * 0.08, distance)
-      camera.lookAt(center, 1.2 + distance * 0.03, 0)
+      camera.position.set(center, 1.8 + distance * 0.13, distance)
+      camera.lookAt(center, 0.9, 0)
     } else if (view === 'top') {
       camera.up.set(0, 0, -1)
       camera.position.set(center, distance, 0)
@@ -327,7 +347,8 @@ function World({ tracks, side, view, getTime, paint }: Props & { paint: (overlay
     }
 
     // 두 차 사이 바닥에 거리를 그리고, 그 옆에 숫자를 띄운다
-    const shown = car.gap > 0.05
+    const label = gapShown(tracks, side, now) // 숫자는 계기판과 같은 값을 쓴다
+    const shown = label > 0.05
     const color = gapColor(car.gap)
     if (ruler.current) {
       ruler.current.visible = shown
@@ -343,7 +364,7 @@ function World({ tracks, side, view, getTime, paint }: Props & { paint: (overlay
       left: ((point.x + 1) / 2) * size.width,
       top: ((1 - point.y) / 2) * size.height,
       color,
-      gap: car.gap,
+      gap: label,
     })
 
     // 도로는 카메라를 따라다닌다. 무늬 길이만큼씩 옮겨서 차로선과 가로등이 흐르는 것처럼 보인다
@@ -361,8 +382,9 @@ function World({ tracks, side, view, getTime, paint }: Props & { paint: (overlay
   return (
     <>
       <fog attach="fog" args={[FOG, 45, 320]} />
-      <hemisphereLight args={['#9db0e6', '#2a2420', 2.4]} />
-      <directionalLight position={[-40, 14, 30]} intensity={3} color="#ffd2a6" />
+      {/* 해가 진 직후: 하늘빛은 보라, 낮게 남은 햇빛은 주황 */}
+      <hemisphereLight args={['#c4b4ff', '#3a2a30', 2.2]} />
+      <directionalLight position={[-40, 12, 30]} intensity={3.2} color="#ffb98a" />
       <Road group={road} nearRail={nearRail} />
       <Car color={COLORS.me} ref={me} />
       <Car color={COLORS.lead} ref={lead} />

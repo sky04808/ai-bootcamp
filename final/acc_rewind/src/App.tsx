@@ -7,6 +7,17 @@ import type { Scenario } from './sim/types.ts'
 // 미션 번호 또는 자유 시험
 type Mode = number | 'free'
 
+// 미션을 한 번이라도 열어 봤는지 이 브라우저에 적어 둔다. 처음 온 사람에게만 미션부터 권한다.
+// 저장을 막아 둔 브라우저에서는 매번 권하게 될 뿐이다
+const OPENED = 'rewind-missions-opened'
+function readOpened() {
+  try {
+    return localStorage.getItem(OPENED) === '1'
+  } catch {
+    return false
+  }
+}
+
 function App() {
   const [scenarios, setScenarios] = useState<Scenario[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -17,13 +28,21 @@ function App() {
   const [applied, setApplied] = useState<string | null>(null)
   const [mode, setMode] = useState<Mode>('free') // 첫 화면은 자유 시험이다. 미션 칸을 누르면 미션으로 들어간다
   const [done, setDone] = useState<number[]>([]) // 달성한 미션
+  const [opened, setOpened] = useState(readOpened)
 
   const mission = MISSIONS.find((item) => item.id === mode) ?? null
   const choose = (next: Mode) => {
     setMode(next)
     // 미션 5는 계산식으로, 미션 1~4는 기본 ACC로 푼다. 자유 시험은 쓰던 대로 둔다
     const target = MISSIONS.find((item) => item.id === next)
-    if (target) setApplied(target.code ? draft : null)
+    if (!target) return
+    setApplied(target.code ? draft : null)
+    setOpened(true)
+    try {
+      localStorage.setItem(OPENED, '1')
+    } catch {
+      // 저장하지 못해도 미션은 그대로 할 수 있다
+    }
   }
   const pass = (id: number) => setDone((old) => (old.includes(id) ? old : [...old, id]))
 
@@ -86,11 +105,13 @@ function App() {
                 {/* 미션 칸. 아직 달성하지 않은 첫 미션으로 들어간다 */}
                 <button
                   type="button"
-                  className="switch"
+                  className={opened ? 'switch' : 'switch first'}
                   onClick={() => choose(MISSIONS.find((item) => !done.includes(item.id))?.id ?? 1)}
                 >
                   <span className="kind on">
-                    미션 {MISSIONS.length}개{done.length > 0 && ` · ${done.length}개 달성`}
+                    {opened
+                      ? `미션 ${MISSIONS.length}개${done.length > 0 ? ` · ${done.length}개 달성` : ''}`
+                      : `처음이라면 여기부터 · 미션 ${MISSIONS.length}개`}
                   </span>
                   미션 해 보기
                 </button>
