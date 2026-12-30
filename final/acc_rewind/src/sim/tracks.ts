@@ -36,6 +36,7 @@ export type Tracks = {
   fastFrom: number // 이 시각부터 fastUntil까지는 거의 변화가 없어 빠르게 넘긴다. 없으면 Infinity
   fastUntil: number
   closestAfterEnd: boolean // 가장 가까운 순간이 재생이 끝난 뒤에 온다
+  minGap: number // ACC가 넘겨받은 뒤의 최소 거리(m). 결과 칸의 숫자와 같다
   takeoverTime: number
   recordEnd: number
   refTime: number
@@ -45,6 +46,15 @@ export type Tracks = {
 }
 
 const mix = (a: number, b: number, ratio: number) => a + (b - a) * ratio
+
+// 화면에 숫자로 쓰는 거리. 차의 위치는 그대로 두고 숫자만 결과와 맞춘다.
+// 충돌한 뒤에는 0이다(기록의 마지막 거리는 0.1m쯤 남아 있다).
+// ACC가 최소 거리에 거의 이르러 재생을 끝냈으면(NEAR) 최소 거리를 쓴다. 0.45m와 0.44m가 0.5m와 0.4m로 갈려 보이지 않게 한다
+export function gapShown(tracks: Tracks, side: 'real' | 'acc', now: Moment): number {
+  if (side === 'real') return tracks.realCrashTime !== null && now.real.ended ? 0 : now.real.gap
+  if (now.acc.collided) return 0
+  return now.acc.active && now.acc.gap - tracks.minGap < NEAR ? tracks.minGap : now.acc.gap
+}
 
 export function buildTracks(scenario: Scenario, result: SimResult): Tracks {
   const { frames } = scenario
@@ -135,6 +145,7 @@ export function buildTracks(scenario: Scenario, result: SimResult): Tracks {
     fastFrom: fast ? slow / 10 : Infinity,
     fastUntil: fast ? end / 10 : Infinity,
     closestAfterEnd: !result.collided && closest > count - 1,
+    minGap: result.minGap,
     takeoverTime: result.takeoverIndex / 10,
     recordEnd: last / 10,
     refTime: scenario.refTime,
