@@ -7,6 +7,7 @@
   --text: #e4edf0;
   --muted: #a9b9c1;
   --accent: #2dd4bf;
+  --warn: #fbbf24; /* 충돌은 피했지만 너무 가까웠을 때 */
   --me: #3b82f6;
   --lead: #d5dde3;
   --other: #8b98a5;
@@ -230,6 +231,12 @@ input[type='range'] {
   background: #2e1414;
 }
 
+.verdict.warn {
+  border-color: var(--warn);
+  background: #2e2510;
+  color: var(--warn);
+}
+
 /* 하늘: 아래쪽 색은 Scene3D.tsx의 안개 색과 같아야 한다 */
 .canvas {
   position: relative;
@@ -341,6 +348,10 @@ input[type='range'] {
   color: var(--accent);
 }
 
+.warn {
+  color: var(--warn);
+}
+
 .hint {
   color: var(--muted);
 }
@@ -391,7 +402,7 @@ input[type='range'] {
 
 .plot {
   position: relative;
-  height: 96px;
+  height: 120px;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -477,6 +488,25 @@ input[type='range'] {
   border-left: 2px solid var(--text);
 }
 
+.mark.now.early {
+  opacity: 0.35;
+}
+
+/* 그래프 범위 고르기. 범례 줄의 오른쪽 끝에 둔다 */
+.legend {
+  display: flex;
+  align-items: center;
+}
+
+.legend .zoom {
+  margin-left: auto;
+}
+
+.legend .zoom button {
+  padding: 0 8px;
+  font-size: 12px;
+}
+
 /* 설정과 결과 */
 .panel {
   display: grid;
@@ -554,6 +584,10 @@ input[type='range'] {
 
 .banner.on {
   border-color: var(--accent);
+}
+
+.banner.warn {
+  border-color: var(--warn);
 }
 
 @keyframes pop {
@@ -774,6 +808,39 @@ input[type='range'] {
   color: var(--accent);
 }
 
+.mission li.wait {
+  color: var(--muted);
+}
+
+/* 미션에서 쓰는 조작부 */
+.setting.focus,
+.editor.focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+/* 줄을 늘리지 않도록 테두리 위에 걸쳐 놓는다 */
+.setting.focus,
+.editor.focus {
+  position: relative;
+}
+
+.setting.focus::before,
+.editor.focus::before {
+  position: absolute;
+  top: -15px;
+  right: 12px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #04201d;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  content: '여기를 바꿔요';
+}
+
 .mission li em {
   color: var(--muted);
   font-style: normal;
@@ -787,7 +854,7 @@ input[type='range'] {
 
 /* 미션 화면은 목표 칸만큼 3D를 낮춰 1920×1080에 들어가게 한다 */
 .player.guided .canvas {
-  max-height: 296px;
+  max-height: 284px;
 }
 
 /* 달성했을 때 배운 것, 또는 힌트 */

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Editor, type Problem } from './Editor.tsx'
 import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { Graph } from './Graph.tsx'
@@ -172,6 +172,19 @@ export function Player({ scenario, mission, onPass, onNext, draft, applied, onDr
     play()
   }
 
+  // 목표 간격을 바꾸고 손을 떼면 다시 재생한다. 끝 장면에 멈춘 채 숫자만 바뀌면 무엇이 달라졌는지 볼 수 없다.
+  // 끄는 동안에는 재생하지 않고, 값이 바뀌었을 때만 한다
+  const committedGap = useRef(targetGap)
+  const commitGap = () => {
+    if (committedGap.current === targetGap) return
+    committedGap.current = targetGap
+    tried()
+    moveTo(takeover === null ? tracks.start : Math.max(0, takeoverIndex(scenario, takeover) * STEP - LEAD_IN))
+    play()
+  }
+  // 미션에서 쓰는 조작부를 달성할 때까지 강조한다
+  const focus = mission && !passed ? mission.use : null
+
   const now = tracks.at(time)
   const crashed = scenario.kind === 'crash' && now.real.ended
   const limit = scenario.latestTakeover
@@ -185,10 +198,11 @@ export function Player({ scenario, mission, onPass, onNext, draft, applied, onDr
             <div className={passed ? 'mission done' : 'mission'}>
               <strong className="tag">{passed ? '달성' : '목표'}</strong>
               <span>{mission.goal}</span>
+              {/* 아직 아무것도 해 보지 않았으면 실패(✗)로 보이지 않게 회색 점으로 둔다 */}
               <ul>
                 {verdict.checks.map((check) => (
-                  <li key={check.label} className={check.ok ? 'ok' : undefined}>
-                    {check.ok ? '✓' : '✗'} {check.label} <em>{check.value}</em>
+                  <li key={check.label} className={check.ok ? 'ok' : tries === 0 ? 'wait' : undefined}>
+                    {check.ok ? '✓' : tries === 0 ? '·' : '✗'} {check.label} <em>{check.value}</em>
                   </li>
                 ))}
               </ul>
@@ -323,7 +337,7 @@ export function Player({ scenario, mission, onPass, onNext, draft, applied, onDr
                   : '기본 ACC는 비교 기준으로 넣어 둔 단순한 식입니다. 실제 차의 ACC가 아닙니다.'}
             </p>
           </div>
-          <div className="setting">
+          <div className={focus === 'targetGap' ? 'setting focus' : 'setting'}>
             <span id="gap-name">목표 간격</span>
             <input
               type="range"
@@ -336,16 +350,16 @@ export function Player({ scenario, mission, onPass, onNext, draft, applied, onDr
               disabled={lock.targetGap}
               aria-valuetext={`${targetGap.toFixed(1)}초`}
               onChange={(event) => setTargetGap(Number(event.target.value))}
-              // 끌다가 놓았을 때 한 번 해 본 것으로 센다
-              onPointerUp={tried}
-              onKeyUp={tried}
+              // 끌다가 놓았을 때 한 번 해 본 것으로 세고, 다시 재생한다
+              onPointerUp={commitGap}
+              onKeyUp={commitGap}
             />
             <strong>{targetGap.toFixed(1)}초</strong>
             <p className="hint" id="gap-hint">
               달릴 때 앞차와 유지하려는 시간 간격입니다. 멈췄을 때의 간격(2m)은 따로입니다.
             </p>
           </div>
-          <div className="setting">
+          <div className={focus === 'takeover' ? 'setting focus' : 'setting'}>
             <span id="takeover-name">넘겨받는 시점</span>
             <div className="group" role="group" aria-labelledby="takeover-name">
               {TAKEOVERS.map((value) => (
@@ -410,6 +424,7 @@ export function Player({ scenario, mission, onPass, onNext, draft, applied, onDr
       {/* 편집기는 넓은 화면에서는 오른쪽에 세로로 길게, 좁은 화면에서는 아래에 둔다 (index.css) */}
       {editing && (
         <Editor
+          focus={focus === 'code'}
           code={draft}
           changed={draft !== applied}
           problem={problem}
