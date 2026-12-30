@@ -27,9 +27,9 @@ export function accOutcome(result: SimResult): string {
   return isNarrow(result) ? '아슬아슬하게 피함' : '충돌 피함'
 }
 
-// 결과의 색: 충돌은 빨강, 안정적으로 피했으면 강조색, 아슬아슬하면 색을 주지 않는다
-export function outcomeTone(result: SimResult): 'crash' | 'on' | '' {
-  return result.collided ? 'crash' : isNarrow(result) ? '' : 'on'
+// 결과의 색: 충돌은 빨강, 아슬아슬하면 주황, 안정적으로 피했으면 강조색
+export function outcomeTone(result: SimResult): 'crash' | 'warn' | 'on' {
+  return result.collided ? 'crash' : isNarrow(result) ? 'warn' : 'on'
 }
 
 // 실제로 있었던 일

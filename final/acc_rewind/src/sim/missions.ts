@@ -21,6 +21,7 @@ export type Mission = {
   hint: string // 두 번 해 보고도 못 풀면 보여준다
   start: { targetGap: number; takeover: Takeover } // 미션을 열었을 때의 설정. 이 설정으로는 통과하지 못한다
   code: boolean // true면 계산식을 고쳐서 푼다
+  use: 'takeover' | 'targetGap' | 'code' // 이 미션에서 쓰는 조작부. 화면에서 강조한다
   // start의 값으로 고정해 바꿀 수 없게 할 설정. 다른 설정으로 쉽게 통과하는 길을 막는다
   lock: { targetGap: boolean; takeover: boolean }
   checks: (attempt: Attempt) => Check[]
@@ -56,6 +57,7 @@ export const MISSIONS: Mission[] = [
     hint: '아래 "넘겨받는 시점"에서 더 이른 시점을 골라 보세요. 늦게 넘겨받으면 피하더라도 너무 가까이 다가갑니다.',
     start: { targetGap: DEFAULT_TARGET_GAP, takeover: 0.5 },
     code: false,
+    use: 'takeover',
     lock: { targetGap: false, takeover: false },
     checks: (attempt) => [avoided(attempt), minGapAtLeast(SAFE_GAP, attempt)],
   },
@@ -69,6 +71,7 @@ export const MISSIONS: Mission[] = [
     hint: `넘겨받는 시점을 하나씩 늦춰 보세요. 충돌하거나 ${SAFE_GAP}m보다 가까워지기 바로 앞 시점이 답입니다.`,
     start: { targetGap: DEFAULT_TARGET_GAP, takeover: null },
     code: false,
+    use: 'takeover',
     lock: { targetGap: false, takeover: false },
     checks: (attempt) => {
       const ok = safe(attempt.result)
@@ -95,6 +98,7 @@ export const MISSIONS: Mission[] = [
     // 5초 전에 넘겨받으면 목표 간격과 상관없이 통과하므로 3초 전으로 고정한다
     start: { targetGap: DEFAULT_TARGET_GAP, takeover: 3 },
     code: false,
+    use: 'targetGap',
     lock: { targetGap: false, takeover: true },
     checks: (attempt) => [
       minGapAtLeast(3.5, attempt),
@@ -115,6 +119,7 @@ export const MISSIONS: Mission[] = [
     hint: '목표 간격을 늘려 보세요. 넘겨받는 시점은 "처음부터"가 가장 여유 있습니다.',
     start: { targetGap: DEFAULT_TARGET_GAP, takeover: null },
     code: false,
+    use: 'targetGap',
     lock: { targetGap: false, takeover: false },
     checks: (attempt) => [minGapAtLeast(10, attempt)],
   },
@@ -129,6 +134,7 @@ export const MISSIONS: Mission[] = [
     // 슬라이더만 움직여 통과하는 것을 막는다
     start: { targetGap: DEFAULT_TARGET_GAP, takeover: null },
     code: true,
+    use: 'code',
     lock: { targetGap: true, takeover: true },
     checks: (attempt) => {
       const endGap = attempt.result.steps[attempt.result.steps.length - 1].gap

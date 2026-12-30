@@ -3,6 +3,7 @@ import { useRef } from 'react'
 export type Problem = { message: string; line: number | null }
 
 type Props = {
+  focus: boolean // 미션에서 쓰는 조작부라 강조한다
   code: string
   changed: boolean // 고친 뒤 아직 적용하지 않았다
   problem: Problem | null
@@ -11,7 +12,7 @@ type Props = {
   onReset: () => void
 }
 
-export function Editor({ code, changed, problem, onChange, onApply, onReset }: Props) {
+export function Editor({ focus, code, changed, problem, onChange, onApply, onReset }: Props) {
   const gutter = useRef<HTMLPreElement>(null)
   const lines = code.split('\n').length
 
@@ -39,7 +40,7 @@ export function Editor({ code, changed, problem, onChange, onApply, onReset }: P
   }
 
   return (
-    <div className="panel editor">
+    <div className={focus ? 'panel editor focus' : 'panel editor'}>
       <div className="editor-head">
         <h3 id="editor-name">내 계산식</h3>
         <span className="hint">0.1초마다 이 함수가 불립니다. 가속도는 -3.5 ~ +2m/s² 안으로 잘립니다.</span>
