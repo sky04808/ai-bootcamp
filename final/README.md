@@ -1,4 +1,4 @@
-# day11 (12/29~): 되감기
+# final (12/29~): 되감기
 
 **실제 추돌 위기로 ACC를 시험하는 시뮬레이션 시험장**입니다. 최종 프로젝트이고, 2027-01-06에 발표합니다.
 
@@ -112,7 +112,7 @@ pedal_showcase/
 ## 실행
 
 ```bash
-cd day11/pedal_showcase
+cd final/pedal_showcase
 npm install
 npm run dev      # 개발 서버
 npm test         # 계산 테스트 56개
